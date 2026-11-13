@@ -30,6 +30,21 @@ def test_navigation_noise_is_detected():
     assert website_scraper._looks_like_navigation_noise(text) is True
 
 
+def test_detail_quality_rejects_abc_navigation_and_citic_footer():
+    abc = "个人服务\n投资理财\n银行理财\n基金\n贵金属\n保险\n外汇\n服务与功能\n您现在看到的是农行网站手机版"
+    citic = "特此公告。\n中信银行信用卡中心\n上一篇\n下一篇\n免费申请\n关于我们\n人才招聘"
+    real = "一、活动时间\n2026年10月20日至2027年8月31日。\n活动期间，报名持卡人使用指定信用卡可享返现。"
+    assert not website_scraper._usable_detail_content(abc)
+    assert not website_scraper._usable_detail_content(citic)
+    assert website_scraper._usable_detail_content(real)
+
+
+def test_activity_period_comes_from_body_not_publication_date():
+    body = "一、活动时间：2026年10月20日-2027年8月31日。"
+    assert website_scraper._extract_activity_period(body) == "2026.10.20—2027.08.31"
+    assert website_scraper._extract_activity_period("公告发布于2026年11月4日") == ""
+
+
 def test_cleanup_detail_content_keeps_real_cib_announcement_body():
     bank = website_scraper.BANK_CONFIGS["兴业银行"]
     raw = "\n".join([

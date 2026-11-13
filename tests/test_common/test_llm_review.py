@@ -62,6 +62,8 @@ class TestLlmReviewItems:
             "severity": "high",
             "confidence": {"overall": 0.55},
             "review_flags": ["needs_title_review"],
+            "raw_title": "农业银行活动活动：一、活动时间",
+            "source_excerpt": "农业银行信用卡消费达标活动，活动时间以原文为准。",
             **overrides,
         }
 
@@ -73,6 +75,7 @@ class TestLlmReviewItems:
             "bank": "农业银行",
             "title": "农业银行6月消费达标活动",
             "reason": "银行名含噪音，标题需精简",
+            "evidence_quote": "农业银行信用卡消费达标活动",
         }, ensure_ascii=False)
 
         items = [self._make_flagged_item()]
@@ -90,6 +93,7 @@ class TestLlmReviewItems:
             "category": "活动",
             "bank": "农业银行活动",
             "title": "农业银行活动活动：一、活动时间",
+            "evidence_quote": "农业银行活动活动：一、活动时间",
         }, ensure_ascii=False)
 
         items = [self._make_flagged_item()]
@@ -103,6 +107,7 @@ class TestLlmReviewItems:
         mock_llm.return_value = json.dumps({
             "category": "促销",
             "bank": "农业银行",
+            "evidence_quote": "农业银行信用卡消费达标活动",
         }, ensure_ascii=False)
 
         items = [self._make_flagged_item()]
@@ -126,12 +131,17 @@ class TestLlmReviewItems:
         assert mock_llm.call_count == 3
 
     @patch("common.llm_review._call_llm")
-    def test_skips_low_severity(self, mock_llm):
-        """low severity 条目跳过"""
-        items = [self._make_flagged_item(severity="low")]
+    def test_skips_low_severity_without_title_flag(self, mock_llm):
+        """普通 low severity 条目跳过"""
+        items = [self._make_flagged_item(severity="low", review_flags=["needs_time_review"]) ]
         results = llm_review_items(items)
         assert results == []
         mock_llm.assert_not_called()
+
+    @patch("common.llm_review._call_llm")
+    def test_rejects_fabricated_evidence_quote(self, mock_llm):
+        mock_llm.return_value = json.dumps({"bank": "农业银行", "evidence_quote": "原文里没有这句话"}, ensure_ascii=False)
+        assert llm_review_items([self._make_flagged_item()]) == []
 
 
 # ── apply_suggestions ─────────────────────────────────────

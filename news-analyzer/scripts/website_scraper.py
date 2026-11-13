@@ -745,17 +745,50 @@ def _looks_like_navigation_noise(text: str) -> bool:
     nav_keywords = [
         "加入收藏", "在线申请信用卡", "产品介绍", "白金卡系列", "标准卡系列", "主题卡系列",
         "联名", "办卡须知", "收费标准", "用卡指南", "安全提醒", "全面客户服务",
+        "个人服务", "投资理财", "银行理财", "基金", "贵金属", "保险",
+        "外汇", "三农服务", "网点查询", "服务与功能",
     ]
     keyword_hits = sum(1 for kw in nav_keywords if kw in text)
     lines = [line.strip() for line in text.split("\n") if line.strip()]
     short_lines = sum(1 for line in lines if len(line) <= 12)
     has_sentence_punct = any(p in text for p in ("。", "；", "：", "！", "？"))
 
-    if keyword_hits >= 5:
+    if keyword_hits >= 5 or "您现在看到的是农行网站手机版" in text:
         return True
     if len(lines) >= 8 and short_lines >= 6 and not has_sentence_punct:
         return True
     return False
+
+
+def _usable_detail_content(content: str) -> bool:
+    """Reject navigation, footers and placeholder text before creating facts."""
+    if _looks_like_navigation_noise(content):
+        return False
+    lines = [line.strip() for line in content.splitlines() if line.strip()]
+    substantive = [line for line in lines if len(line) >= 18 and re.search(r"[。；，：]", line)]
+    footer_tokens = ("上一篇", "下一篇", "免费申请", "人才招聘", "关于我们")
+    if sum(token in content for token in footer_tokens) >= 3:
+        return False
+    return len(content) >= 50 and bool(substantive)
+
+
+def _extract_activity_period(content: str) -> str:
+    """Return a stated activity period; publication date is not an activity period."""
+    match = re.search(
+        r"(20\d{2})年(1[0-2]|0?[1-9])月(3[01]|[12]?\d)日?\s*[至到~～—–-]\s*"
+        r"(20\d{2})年(1[0-2]|0?[1-9])月(3[01]|[12]?\d)日",
+        content[:1200],
+    )
+    if not match:
+        return ""
+    y1, m1, d1, y2, m2, d2 = map(int, match.groups())
+    try:
+        start, end = datetime(y1, m1, d1), datetime(y2, m2, d2)
+    except ValueError:
+        return ""
+    if end < start:
+        return ""
+    return f"{start:%Y.%m.%d}—{end:%Y.%m.%d}"
 
 
 def _cleanup_detail_content(content: str, bank: Optional[BankConfig], title: str = "") -> str:
@@ -1732,6 +1765,17 @@ def scrape_bank(
         if not detail:
             print("❌ 详情抓取失败")
             continue
+        if not _usable_detail_content(detail.get("content", "")):
+            print("⏭ 正文质量不足，待复核")
+            items.append(CreditCardItem(
+                source="website", category="公告",
+                bank="农业银行" if bank.name == "农业银行活动" else bank.name,
+                title=entry.get("title") or detail.get("title") or "待复核网页",
+                url=entry["url"], raw_text=detail.get("content", ""),
+                structured={}, extraction_status="NEEDS_REVIEW",
+                review_reasons=["detail_content_quality"],
+            ))
+            continue
 
         # 标题质量兜底：如果详情页标题太短/模板词/纯序号，回退到列表页标题
         import re as _re
@@ -1791,15 +1835,15 @@ def scrape_bank(
         elif category == "权益变更":
             structured = {
                 "消息时间": pub_date,
-                "影响范围": f"{bank.name}信用卡持卡人",
+                "影响范围": "",
                 "变更内容": detail["content"][:500],
                 "变更分析": "",
             }
         elif category == "活动":
             structured = {
                 "活动内容": detail["content"][:600] if len(detail["content"]) > len(detail["title"]) else detail["title"],
-                "活动时间": pub_date,
-                "适用人群": f"{bank.name}信用卡持卡人",
+                "活动时间": _extract_activity_period(detail["content"]),
+                "适用人群": "",
             }
         else:
             structured = {
@@ -1810,7 +1854,7 @@ def scrape_bank(
         item = CreditCardItem(
             source="website",
             category=category,
-            bank=bank.name,
+            bank="农业银行" if bank.name == "农业银行活动" else bank.name,
             title=detail["title"],
             url=entry["url"],
             raw_text=detail["content"],

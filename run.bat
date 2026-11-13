@@ -242,9 +242,9 @@ set /p e_input=Input Markdown (blank: data\mode_d_merged.md):
 if "%e_input%"=="" set "e_input=data\mode_d_merged.md"
 set /p e_output=Output HTML (blank: auto-generated):
 if not "%e_output%"=="" (
-    python -X utf8 md_to_wechat.py "%e_input%" --output "%e_output%"
+    python -X utf8 md_to_wechat.py "%e_input%" --mode e --output "%e_output%"
 ) else (
-    python -X utf8 md_to_wechat.py "%e_input%"
+    python -X utf8 md_to_wechat.py "%e_input%" --mode e
 )
 goto :done
 

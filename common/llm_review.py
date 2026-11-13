@@ -64,6 +64,9 @@ _SYSTEM_PROMPT = """你是一个信用卡资讯审核助手。你的任务是检
 - 如果需要修正，correction 填写修正后的值
 - 标题应简洁（≤30字），去掉"尊敬的客户"、"一、活动时间"等结构化噪音
 - 银行名必须是标准全称，如"农业银行"（不是"农业银行活动"）
+- 每项修正必须给出 evidence_quote，逐字摘自原始标题或原文节选；无法找到原文依据则不要修正
+- 正文缺失或提取状态为 NEEDS_REVIEW 时，不要根据常识补写事实
+- 输出格式：{"category":"","bank":"","title":"","evidence_quote":"原文中连续出现的短句","reason":""}
 - 只输出 JSON，不要其他文字"""
 
 
@@ -76,6 +79,9 @@ def _build_user_prompt(item: dict) -> str:
         "highlight_summary": (item.get("highlight_summary", "") or "")[:150],
         "confidence": item.get("confidence", {}),
         "review_flags": item.get("review_flags", []),
+        "raw_title": item.get("raw_title", ""),
+        "source_excerpt": (item.get("source_excerpt", "") or "")[:1600],
+        "extraction_status": item.get("extraction_status", ""),
     }, ensure_ascii=False)
 
 
@@ -108,10 +114,12 @@ def llm_review_items(
     if not items:
         return []
 
-    # 只审核 high/medium severity
+    # 标题异常即使为低风险，也值得审核；正文质量门禁失败的条目只留给人工。
     to_review = [
         it for it in items
-        if it.get("severity") in ("high", "medium")
+        if it.get("extraction_status") != "NEEDS_REVIEW"
+        and (it.get("severity") in ("high", "medium")
+             or "needs_title_review" in (it.get("flags") or it.get("review_flags") or []))
     ][:max_items]
 
     if not to_review:
@@ -128,6 +136,11 @@ def llm_review_items(
 
         parsed = _parse_json_response(raw)
         if not parsed:
+            continue
+        quote = (parsed.get("evidence_quote") or "").strip()
+        source_text = "\n".join((item.get("raw_title") or "", item.get("source_excerpt") or ""))
+        # 拒绝无证据或模型编造的引用；标准银行名可由原文中的银行名支持。
+        if not quote or quote not in source_text:
             continue
 
         suggestion = {}
@@ -146,6 +159,7 @@ def llm_review_items(
             "title": item.get("title", ""),
             "suggestion": suggestion,
             "reason": parsed.get("reason", ""),
+            "evidence_quote": quote,
         })
 
     accepted = sum(1 for r in results if r["suggestion"])

@@ -397,6 +397,9 @@ python weekly_report_to_wechat.py "data/Weekly_Report_2026年7月第3周.docx" \
 **Mode E: 公众号发布 HTML**
 - 默认读取 data/mode_d_merged.md
 - 默认输出 data/mode_d_merged_公众号粘贴版.html
+- `run.bat` 的 [E] 菜单传入 `--mode e`。直接调用 `md_to_wechat.py` 而不传 `--mode e` 时，使用规则模式。
+- `--mode e` 默认允许 LLM，但仅规则摘要超过 180 字时尝试调用；`--no-llm` 只使用规则。模型摘要需有逐字可回查的原文引句，失败时保留规则摘要。
+- 对包含周次的 Markdown，必须存在同目录 `review/review_queue_<周次>.json`；队列中的 URL 及缺少原文 URL 的条目不进入发布稿。
 - 浏览器打开 HTML 后全选复制，粘贴到公众号编辑器
 - 图片源不可访问时显示上传占位，发布前需在公众号编辑器上传原图
 - 自动生成适合发布的标题，压缩摘要与主题观察
@@ -407,7 +410,11 @@ python weekly_report_to_wechat.py "data/Weekly_Report_2026年7月第3周.docx" \
 
 交互入口：运行 run.bat，选择 [E]。高级参数仍可直接调用：
 
-    python -X utf8 md_to_wechat.py data\mode_d_merged.md --output data\mode_d_merged_公众号粘贴版.html
+    python -X utf8 md_to_wechat.py data\mode_d_merged.md --mode e --output data\mode_d_merged_公众号粘贴版.html
+
+周报规则预览（不请求 LLM）：
+
+    python -X utf8 md_to_wechat.py "data\Weekly_Report_2026年11月第3周.md" --mode e --no-llm
 
 **Mode D: Markdown 合并点评整合**
 - 输入一份或多份 Markdown 文件

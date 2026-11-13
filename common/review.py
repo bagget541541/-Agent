@@ -24,6 +24,8 @@ from common.schema import CreditCardItem
 # ── 审核标记枚举 ────────────────────────────────────────
 
 FLAG_RULES = {
+    "needs_extraction_review": "内容提取未达到自动发布状态",
+    "needs_content_review": "网页正文质量不足，可能是导航或页脚",
     "needs_category_review": "分类可信度低或分类依据不足",
     "needs_source_review": "来源不可识别或银行名缺失",
     "needs_title_review": "标题为空、过短或明显为噪音",
@@ -52,6 +54,10 @@ def generate_review_flags(item: CreditCardItem) -> list[str]:
     """
     flags = []
     conf = item.confidence or {}
+    if item.extraction_status in ("PARTIAL", "FETCH_FAILED", "OCR_FAILED"):
+        flags.append("needs_extraction_review")
+    if item.extraction_status == "NEEDS_REVIEW":
+        flags.append("needs_content_review")
 
     # Category
     cat_conf = conf.get("category", 0.0)
@@ -113,7 +119,7 @@ def generate_review_flags(item: CreditCardItem) -> list[str]:
 
 # ── 严重度分级 ──────────────────────────────────────────
 
-_CRITICAL_FLAGS = {"needs_category_review", "needs_source_review", "needs_overall_review"}
+_CRITICAL_FLAGS = {"needs_category_review", "needs_source_review", "needs_overall_review", "needs_content_review", "needs_extraction_review"}
 
 
 def _severity(flags: list[str]) -> str:
@@ -162,6 +168,10 @@ def build_review_queue(items: list[CreditCardItem]) -> dict:
                 "severity": _severity(flags),
                 "confidence": item.confidence,
                 "evidence": item.evidence,
+                "raw_title": item.raw_title,
+                "source_excerpt": (item.raw_text or "")[:1600],
+                "extraction_status": item.extraction_status,
+                "source": item.source,
             })
 
     # 按 overall confidence 升序排列（最低分 = 最优先审核）

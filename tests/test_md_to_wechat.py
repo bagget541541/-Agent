@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from md_to_wechat import build_publish_markdown, render_markdown
+from md_to_wechat import build_publish_markdown, render_markdown, _mode_e_activity_periods, _grounded_summary
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,6 +15,48 @@ def test_weekly_activity_is_compact_and_actionable():
     assert "去哪儿APP" in publish_md
     assert "农行信用卡" in publish_md
     assert "满200元随机减99元" in publish_md
+
+
+def test_mode_e_uses_review_queue_and_separates_activity_periods():
+    md = """# 周报 - 2026年11月第3周
+
+## 活动
+
+### （邀约）支付宝消费达标返刷卡金活动
+
+**亮点：** 农行信用卡；2026年11月6日
+
+银行：农业银行 | 来源：website
+
+[原文链接](https://example.com/invited)
+
+**结构化信息：**
+
+- **活动内容**：一、活动时间：领券时间：2026年11月6日-11月30日。用券时间：自领取成功当日起3日内（含领取当日）。二、活动对象：受邀的农行信用卡主卡持卡人。
+"""
+    queue = {"flagged_items": [{"url": "https://example.com/invited"}]}
+    blocked, _ = build_publish_markdown(md, mode="e", review_queue=queue, use_llm=False)
+    assert "invited" not in blocked
+    assert "本期共 **0 条**" in blocked
+
+    periods = _mode_e_activity_periods(
+        "**亮点：** 2026年11月6日\n- **活动内容**：领券时间：2026年11月6日-11月30日。"
+        "用券时间：自领取成功当日起3日内（含领取当日）。"
+    )
+    assert periods == [
+        "领券时间：2026年11月6日至11月30日",
+        "用券时间：自领取成功当日起3日内（含领取当日）",
+    ]
+
+
+def test_mode_e_llm_summary_requires_source_quote():
+    source = "原文：单笔满666元减30元，活动至2026年12月31日。"
+    summary = {"summary": "满666元减30元", "action": "核对活动期限"}
+    assert not _grounded_summary(summary, source)
+    summary["evidence_quote"] = "单笔满666元减30元"
+    assert _grounded_summary(summary, source)
+    summary["evidence_quote"] = "原文并无此句"
+    assert not _grounded_summary(summary, source)
 
 
 def test_render_mode_d_sample():

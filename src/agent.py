@@ -690,17 +690,28 @@ def _mode_c_enrich_wechat(article: dict) -> dict | None:
     content_blocks = article.get("content_blocks") or []
     content_text = article.get("content_text") or article.get("full_text") or article.get("text") or ""
 
-    # 有正文或已有 content_blocks → 只补溯源字段
-    if content_blocks or content_text.strip():
-        env = build_article_envelope(
-            url=url,
+    # 已有页面正文 → 复用 Mode C 的逐事实证据生成，再决定状态。
+    if content_text.strip():
+        env = extract_article(
+            url=url, content_text=content_text,
             publisher_name=article.get("account_name", ""),
             publish_time=article.get("fetched_at", ""),
             raw_title=article.get("title", ""),
-            content_blocks=content_blocks,
             images=article.get("images", []),
         )
-        raw = envelope_to_raw_item({**env, "body_text": content_text})
+        raw = envelope_to_raw_item(env)
+        return {**article, **raw}
+
+    # 仅有旧内容块时缺少可核验的页面正文，保留供人工复核。
+    if content_blocks:
+        env = build_article_envelope(
+            url=url, publisher_name=article.get("account_name", ""),
+            publish_time=article.get("fetched_at", ""),
+            raw_title=article.get("title", ""),
+            content_blocks=content_blocks, images=article.get("images", []),
+            extraction_status="NEEDS_REVIEW", review_reasons=["unverified_content_blocks"],
+        )
+        raw = envelope_to_raw_item(env)
         return {**article, **raw}
 
     # 纯图片文章 → mode_c 提取
@@ -905,6 +916,9 @@ def step4_generate_md_report(batch: CreditCardBatch, output_dir: str = None) -> 
         # Group items by category
         categories: dict[str, list[CreditCardItem]] = {}
         for item in batch.items:
+            if item.extraction_status in ("NEEDS_REVIEW", "FETCH_FAILED", "OCR_FAILED", "PARTIAL") or (item.source == "website" and "needs_title_review" in (item.review_flags or [])):
+                print(f"  [Review] Excluded website item with unverified title: {item.url}")
+                continue
             cat = item.category or "其他"
             categories.setdefault(cat, []).append(item)
 
@@ -968,6 +982,8 @@ def step4_generate_md_report(batch: CreditCardBatch, output_dir: str = None) -> 
                     lines.append("**结构化信息：**")
                     lines.append("")
                     for key, value in structured.items():
+                        if value is None or value == "" or key.startswith("_"):
+                            continue
                         if isinstance(value, (list, dict)):
                             value_str = json.dumps(value, ensure_ascii=False)
                         else:
@@ -1785,19 +1801,30 @@ def run_pipeline(
         return
 
     # Step 3.5: LLM 审核（对低置信度条目做语义修正）
+    review_suggestions = []
     try:
         from common.llm_review import llm_review_items, apply_suggestions
         from common.review import build_review_queue
 
         review_queue = build_review_queue(batch.items)
         flagged = review_queue.get("flagged_items", [])
-        high_medium = [f for f in flagged if f.get("severity") in ("high", "medium")]
+        high_medium = [f for f in flagged if f.get("severity") in ("high", "medium") or "needs_title_review" in (f.get("flags") or [])]
 
         if high_medium:
             print(f"\n  [LLM Review] {len(high_medium)} items need review")
             suggestions = llm_review_items(high_medium)
             if suggestions:
-                modified = apply_suggestions(batch.items, suggestions)
+                review_suggestions = suggestions
+                # Only a standard bank name explicitly present in the cited source may be applied.
+                # Title and category suggestions remain in the review queue for manual checking.
+                from common.llm_review import _VALID_BANKS
+                safe_suggestions = []
+                for suggestion in suggestions:
+                    bank_fix = suggestion.get("suggestion", {}).get("bank")
+                    quote = suggestion.get("evidence_quote", "")
+                    if bank_fix and bank_fix.get("correction") in _VALID_BANKS and bank_fix["correction"] in quote:
+                        safe_suggestions.append({**suggestion, "suggestion": {"bank": bank_fix}})
+                modified = apply_suggestions(batch.items, safe_suggestions)
                 if modified:
                     print(f"  [LLM Review] Applied {modified} corrections")
                     # 重新生成展示字段（分类/银行/标题可能已修正）
@@ -1918,6 +1945,12 @@ def run_pipeline(
             )
             flagged = sum(1 for it in batch.items if it.review_flags)
             print(f"  Review queue: {flagged}/{batch.size()} flagged → data/review/{os.path.basename(json_path)}")
+            if review_suggestions:
+                suggestions_path = Path(review_dir) / f"llm_suggestions_{batch.batch_label}.json"
+                suggestions_path.write_text(
+                    json.dumps(review_suggestions, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
+                print(f"  LLM suggestions: {suggestions_path.name}")
         except Exception as e:
             print(f"  [Warn] Review queue export failed: {e}")
 

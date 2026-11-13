@@ -240,6 +240,9 @@ def _parse_llm_json(text: str) -> dict | None:
 
 
 def _grounded_summary(value: dict, source: str) -> bool:
+    quote = str(value.get("evidence_quote", "")).strip()
+    if not quote or quote not in source:
+        return False
     source_digits = set(re.findall(r"\d+(?:\.\d+)?", source))
     output = " ".join(str(value.get(k, "")) for k in ("summary", "action"))
     return all(token in source_digits for token in re.findall(r"\d+(?:\.\d+)?", output))
@@ -254,11 +257,13 @@ def _mode_e_enrich_items(items: list[dict]) -> None:
     active_index = 0
     system = (
         "你是信用卡周报编辑，只能依据原文。禁止补充原文没有的日期、金额、门槛、名额、银行或链接。"
-        "严格输出 JSON：{\"summary\":\"核心变化\",\"action\":\"持卡人下一步\",\"importance\":\"high|medium|low\"}。"
+        "严格输出 JSON：{\"summary\":\"核心变化\",\"action\":\"持卡人下一步\",\"importance\":\"high|medium|low\",\"evidence_quote\":\"原文中连续出现的短句\"}。"
         "信息缺失写‘原文未明确’，不要猜测；每个字段不超过80字。"
     )
     enriched = 0
     for item in items:
+        if not item.get("needs_llm"):
+            continue
         source = f"分类：{item.get('category','')}\n标题：{item.get('title','')}\n原文：{item.get('raw_body') or item.get('body','')}"
         response = None
         for offset in range(len(clients)):
@@ -281,6 +286,74 @@ def _mode_e_enrich_items(items: list[dict]) -> None:
         )
         enriched += 1
     print(f"  [Mode E] LLM 摘要写入 {enriched}/{len(items)} 条", flush=True)
+
+
+def _mode_e_activity_periods(body: str) -> list[str]:
+    """Extract labeled periods without treating a publication date as an activity date."""
+    text = body.split("**原文摘要：**", 1)[0]
+    text = re.sub(r"^\*\*亮点[：:].*$", "", text, flags=re.M)
+    date = r"20\d{2}年\d{1,2}月\d{1,2}日(?:\s*\d{1,2}:\d{2}(?::\d{2})?)?"
+    short = r"(?:20\d{2}年)?\d{1,2}月\d{1,2}日(?:\s*\d{1,2}:\d{2}(?::\d{2})?)?"
+    results = []
+    for label in ("活动时间", "领券时间", "用券时间"):
+        match = re.search(rf"{label}[：:]?\s*({date})\s*(?:至|到|~|～|—|–|-)\s*({short})", text)
+        if match:
+            results.append(f"{label}：{match.group(1)}至{match.group(2)}")
+        elif label == "用券时间":
+            relative = re.search(r"用券时间[：:]?\s*(自领取成功当日起[^。\n]{0,70})", text)
+            if relative:
+                results.append(f"用券时间：{relative.group(1).strip()}")
+    return results
+
+
+def _mode_e_relevant(item: dict) -> bool:
+    text = item.get("title", "") + "\n" + item.get("raw_body", "")[:700]
+    if "消费者接待日" in item.get("title", ""):
+        return False
+    return not ("单位结算卡" in text and ("企业客户" in text or "单位结算卡" in item.get("title", "")))
+
+
+def _mode_e_title(title: str) -> str:
+    title = re.sub(r"^信用卡[_-]", "", title)
+    title = re.sub(r"[_-]中国农业银行$", "", title)
+    return title.replace("_", " " ).strip()
+
+
+def _mode_e_rule_body(item: dict) -> str:
+    """Build a short, source-bound fallback when no LLM summary is accepted."""
+    raw = item.get("raw_body", "")
+    if "活动" in item["category"] or "优惠" in item["category"]:
+        parts = [f"**{period}**" for period in _mode_e_activity_periods(raw)]
+        detail = raw.split("- **活动内容**：", 1)[-1].split("**原文摘要：**", 1)[0]
+        match = re.search(r"(?:二[、.]\s*)?活动对象[：:]?\s*([^\n]{8,160})", detail)
+        if match:
+            audience = match.group(1).strip()
+            if len(audience) > 70:
+                audience = audience.split("（", 1)[0].strip()
+                if "不参与" in match.group(1):
+                    audience += "（部分卡种不参与，详见原文）"
+            parts.append(f"**对象：** {audience}")
+        parts.append(f"**优惠：** {item['title']}")
+        return "\n\n".join(parts)
+    detail = raw.split("- **变更内容**：", 1)[-1].split("**原文摘要：**", 1)[0]
+    dated = re.search(r"(20\d{2}年\d{1,2}月\d{1,2}日[^。；\n]{0,150})", detail)
+    if dated:
+        sentence = dated.group(1).strip().rstrip("。；，：: " )
+        if "如下" in sentence:
+            sentence = sentence.replace("如下", "").rstrip("， " ) + "，具体对应关系见原文"
+        return sentence + "。"
+    lines = [line.strip() for line in detail.splitlines() if line.strip()]
+    candidates = [line for line in lines if len(line) >= 25 and
+                  any(token in line for token in ("起", "调整", "更换", "换发", "生效")) and
+                  not line.startswith(("**亮点", "- **", "感谢", "希望"))]
+    if not candidates:
+        candidates = [line for line in lines if len(line) >= 25 and not line.startswith(("**亮点", "- **", "感谢"))]
+    if not candidates:
+        return item["title"]
+    sentence = candidates[0].strip().rstrip("。；， ")
+    if len(sentence) > 180:
+        sentence = sentence[:180].rsplit("，", 1)[0].rstrip("。；， ")
+    return sentence + "。"
 
 
 def _extract_activity_time(body: str) -> str:
@@ -555,8 +628,17 @@ def _extract_publish_items(md: str) -> list[dict]:
     return items
 
 
-def build_publish_markdown(md: str, title: str = "", mode: str = "rule") -> tuple[str, str]:
+def build_publish_markdown(md: str, title: str = "", mode: str = "rule",
+                           review_queue: dict | None = None, use_llm: bool = True) -> tuple[str, str]:
     items = _extract_publish_items(md)
+    if mode == "e":
+        blocked_urls = {entry.get("url") for entry in (review_queue or {}).get("flagged_items", [])}
+        items = [item for item in items if item.get("source_url") and item.get("source_url") not in blocked_urls and _mode_e_relevant(item)]
+        for item in items:
+            item["title"] = _mode_e_title(item["title"])
+            if "活动" in item["category"] or "优惠" in item["category"]:
+                periods = _mode_e_activity_periods(item["raw_body"])
+                item["activity_time"] = "；".join(periods)
 
     # 去重处理：识别并合并相同类型的重复活动
     deduplicated = []
@@ -585,9 +667,12 @@ def build_publish_markdown(md: str, title: str = "", mode: str = "rule") -> tupl
             item["body"] = _compact_activity_body(
                 item["title"], item.get("raw_body", item["body"]), activity_time
             )
+        if mode == "e":
+            item["body"] = _mode_e_rule_body(item)
+            item["needs_llm"] = len(item["body"]) > 180
 
     items = deduplicated
-    if mode == "e":
+    if mode == "e" and use_llm:
         _mode_e_enrich_items(items)
     counts: dict[str, int] = {}
     for item in items:
@@ -626,13 +711,13 @@ def build_publish_markdown(md: str, title: str = "", mode: str = "rule") -> tupl
         len(items), "、".join(f"{k}{v}条" for k, v in counts.items())
     )
     lines = [f"# {title}", "", "## 本期速览", "", summary, ""]
-    if has_points:
+    if has_points and mode != "e":
         lines.append("- **积分与权益**：重点关注积分口径、年费减免条件、适用卡种与规则生效时间。")
-    if has_ai:
+    if has_ai and mode != "e":
         lines.append("- **AI权益**：银行正在把会员、算力或智能体嵌入信用卡，价值取决于真实使用频率和达标成本。")
-    if has_young:
+    if has_young and mode != "e":
         lines.append("- **年轻化产品**：主题卡和 DIY 卡面强化社交传播，但长期价值仍要回到核心权益。")
-    if not lines[-1].startswith("-"):
+    if mode != "e" and not lines[-1].startswith("-"):
         lines.append("- **总体判断**：优先核对门槛、期限和兑现路径，再决定是否申请或参与。")
     lines += ["", "## 逐条资讯", ""]
     for index, item in enumerate(items, 1):
@@ -724,7 +809,8 @@ def main() -> int:
     ap.add_argument("--image-root", default="", help="图片相对路径根目录")
     ap.add_argument("--embed-images", action="store_true", help="将找到的本地图片转为 data URI")
     ap.add_argument("--title", default="", help="发布标题；不填则根据内容自动生成")
-    ap.add_argument("--mode", choices=("rule", "e"), default="rule", help="rule=规则提炼；e=规则提炼后使用 LLM 生成受约束摘要")
+    ap.add_argument("--mode", choices=("rule", "e"), default="rule", help="rule=规则提炼；e=规则提炼，长摘要按需调用 LLM")
+    ap.add_argument("--no-llm", action="store_true", help="Mode E 只运行规则与发布门禁，供本地预览")
     args = ap.parse_args()
     source = Path(args.md)
     if not source.is_file():
@@ -732,7 +818,18 @@ def main() -> int:
     raw = source.read_text(encoding="utf-8-sig")
     out = Path(args.output) if args.output else source.with_name(source.stem + "_公众号粘贴版.html")
     image_root = Path(args.image_root).resolve() if args.image_root else None
-    publish_md, title = build_publish_markdown(raw, args.title, mode=args.mode)
+    review_queue = None
+    if args.mode == "e":
+        week = re.search(r"(\d{4}年\d{1,2}月第\d+周)", source.name)
+        if week:
+            review_path = source.parent / "review" / f"review_queue_{week.group(1)}.json"
+            if review_path.is_file():
+                review_queue = json.loads(review_path.read_text(encoding="utf-8"))
+                print(f"  [Mode E] 已加载复核队列：{review_path.name}", flush=True)
+            else:
+                ap.error(f"Mode E 缺少复核队列：{review_path}")
+    publish_md, title = build_publish_markdown(raw, args.title, mode=args.mode,
+                                                 review_queue=review_queue, use_llm=not args.no_llm)
     body = render_markdown(publish_md, image_root, args.embed_images)
     fragment = f'<div style="max-width:680px;margin:0 auto;padding:18px 16px 30px;background:#fff;font-family:PingFang SC,Microsoft YaHei,sans-serif;line-height:1.8;color:#334155">{body}</div>'
     out.parent.mkdir(parents=True, exist_ok=True); out.write_text(fragment, encoding="utf-8")
