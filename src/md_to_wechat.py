@@ -319,6 +319,56 @@ def _mode_e_title(title: str) -> str:
     return title.replace("_", " " ).strip()
 
 
+def _publish_bank(item: dict) -> str:
+    """Use the explicit source field; never infer an issuer from a payment platform."""
+    match = re.search(r"^银行[：:]\s*([^|｜\n]+)", item.get("raw_body", ""), re.M)
+    bank = match.group(1).strip() if match else ""
+    return "" if bank in {"未知", "未知银行", "其他", "无", "-"} else bank
+
+
+def _publish_rank(item: dict) -> tuple[int, int]:
+    """Editorial order: material changes, actionable benefits, notices, maintenance.
+
+    Score source facts once, before optional LLM enrichment. Amounts, dates and
+    repeated legal boilerplate cannot inflate an item's importance.
+    """
+    title = item["title"]
+    raw = item.get("raw_body", "").split("**原文摘要", 1)[0]
+    core = re.split(r"(?:四[、.]\s*)?活动细则|活动规则", raw, maxsplit=1)[0]
+    text = title + "\n" + core
+    activity = any(word in item["category"] for word in ("活动", "优惠"))
+    maintenance = bool(re.search(r"系统(?:升级|维护)|暂停.*服务|服务.*暂停", title))
+    material = bool(re.search(r"停发|停办|停止发行|年费.*调整|积分.*(?:失效|清零)|申请条件.*调整", title))
+    # Some list-page titles are generic; the body must describe the actual change.
+    material = material or bool(re.search(r"仅对[^。\n]{0,60}开放申请|停止[^。\n]{0,20}(?:申请|发行)", core))
+    tier = 0 if maintenance else 3 if material else 2 if activity else 1
+    score = 0
+    if _publish_bank(item):
+        score += 15
+    else:
+        score -= 40
+    if item.get("activity_time"):
+        score += 10
+    if item.get("source_url"):
+        score += 5
+    benefit = bool(re.search(r"返现|满减|立减|抵现|刷卡金|赠|减\d|返\d|折", text))
+    score += 20 if benefit else 0
+    if re.search(r"\d+(?:\.\d+)?\s*(?:元|%|折|倍)", text):
+        score += 15
+    if re.search(r"满\d+元|单笔|每[日周月]|领取|报名|登录", text):
+        score += 10
+    for pattern, penalty in ((r"邀约|受邀|特邀", 25), (r"抽奖|刮刮乐|非百分之百|有机会", 25),
+                             (r"分期|透支转账|推荐办卡|代发工资|境外", 15)):
+        if re.search(pattern, text):
+            score -= penalty
+    # A date-only / quota-only / truncated title offers little guidance up front.
+    if re.search(r"活动[：:]\s*(?:20\d{2}年|限\d)|[…]|\.\.\.", title):
+        score -= 35
+    if activity and (not benefit or not _publish_bank(item)):
+        tier = 1
+    return tier, score
+
+
 def _mode_e_rule_body(item: dict) -> str:
     """Build a short, source-bound fallback when no LLM summary is accepted."""
     raw = item.get("raw_body", "")
@@ -672,6 +722,16 @@ def build_publish_markdown(md: str, title: str = "", mode: str = "rule",
             item["needs_llm"] = len(item["body"]) > 180
 
     items = deduplicated
+    if mode == "e":
+        for item in items:
+            bank = _publish_bank(item)
+            if (re.search(r"重要通知与公告|系统通知与公告", item["title"])
+                    and re.search(r"仅对[^。\n]{0,60}开放申请", item.get("raw_body", ""))):
+                item["title"] = "信用卡申请范围调整"
+            if bank and bank not in item["title"]:
+                item["title"] = f"{bank}｜{item['title']}"
+        # Python's stable sort preserves source order when editorial scores tie.
+        items.sort(key=_publish_rank, reverse=True)
     if mode == "e" and use_llm:
         _mode_e_enrich_items(items)
     counts: dict[str, int] = {}

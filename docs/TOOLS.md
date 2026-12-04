@@ -22,6 +22,8 @@ AIGC:
 - **search_web**：关键词具体；多查询一次提交；找不到信息建议联系官方
 - **word-merger：** 批量读取按类别整合去重；从项目根目录运行；**生成带图片Word必须用`generate_merged_docx.py`**，命令示例：`python3 .skills/skill_word-merger/scripts/generate_merged_docx.py --input merged.json --output 输出.docx`
 - **公众号 HTML 排版基线：** `docx_to_wechat.py` 与 `md_to_wechat.py` 统一使用 680px 内容宽度、18px/30px 页面内边距；正文保持 14px，条目标题 16px、行距 1.55，减少移动端滚动负担。长内容应在 Markdown/DOCX 源稿中使用真实列表或分段，避免将多项规则写入单一长段落。
+- **Mode E Markdown 周报排序（2026-12-04）：** `src/md_to_wechat.py` 的 `_publish_rank` 按重大持卡变更、优惠活动、普通通知、系统维护四档排序；档内考虑原文信息完整度、优惠是否明确和参与限制。仅有日期/名额或截断的标题降分，缺少银行字段或无法识别优惠的活动降至普通信息档。同分保持采集顺序，排序在 LLM 摘要前完成，链接编号随正文同步。标题银行名只取原文 `银行：` 字段；原文明示申请范围收紧时，将泛化公告标题改为“信用卡申请范围调整”。
+  - 本周重生成：`python md_to_wechat.py data/Weekly_Report_2026年12月第1周.md --mode e --no-llm`。命令自动加载同周复核队列；生成 HTML/JSON 不纳入 Git。去掉 `--no-llm` 可启用现有受约束摘要流程，排序仍由规则决定。
 - **python-docx：** 复杂格式生成（目录/标题/图片/样式）
   - ⚠️ **核心教训：Markdown转Word必丢图片，严禁走Markdown中转！** 必须用脚本直接生成.docx
   - 图片嵌入：用 `run.add_picture(path, width=Inches(4.5))` 插入，居中用 `paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER`

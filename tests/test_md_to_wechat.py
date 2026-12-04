@@ -59,6 +59,50 @@ def test_mode_e_llm_summary_requires_source_quote():
     assert not _grounded_summary(summary, source)
 
 
+def test_mode_e_ranks_reader_value_and_keeps_links_in_article_order():
+    def entry(title, bank, detail, category="活动"):
+        return (f"## {category}\n\n### {title}\n\n银行：{bank} | 来源：website\n\n"
+                f"[原文链接](https://example.com/{bank})\n\n"
+                f"- **活动内容**：{detail}\n\n")
+
+    md = entry("系统升级暂停服务公告", "中国银行", "12月6日系统维护", "权益变更")
+    md += entry("抽奖返100元", "工商银行", "参与抽奖，有机会返100元")
+    md += entry("消费满20元减5元", "农业银行", "信用卡客户每周领取，消费满20元减5元")
+    md += entry("申请条件调整公告", "汇丰银行", "12月10日起仅对指定客户开放申请", "公告")
+    publish, _ = build_publish_markdown(md, mode="e", use_llm=False)
+    headings = [line for line in publish.splitlines() if line.startswith("### ")]
+    assert "汇丰银行｜申请条件调整公告" in headings[0]
+    assert "农业银行｜消费满20元减5元" in headings[1]
+    assert "工商银行｜抽奖返100元" in headings[2]
+    assert "中国银行｜系统升级暂停服务公告" in headings[3]
+    links = publish.split("## 原文链接", 1)[1]
+    assert links.index("/汇丰银行") < links.index("/农业银行") < links.index("/工商银行") < links.index("/中国银行")
+
+
+def test_mode_e_ranking_is_stable_and_does_not_invent_bank():
+    md = "## 活动\n\n"
+    for name in ("甲", "乙"):
+        md += (f"### {name}平台满20元减5元\n\n"
+               f"[原文链接](https://example.com/{name})\n\n"
+               "- **活动内容**：每周领取，消费满20元减5元。\n\n")
+    publish, _ = build_publish_markdown(md, mode="e", use_llm=False)
+    assert "### 1. 甲平台满20元减5元" in publish
+    assert "### 2. 乙平台满20元减5元" in publish
+    assert "银行｜" not in publish
+
+
+def test_december_weekly_maintenance_is_last_without_losing_articles():
+    md = (ROOT / "data" / "Weekly_Report_2026年12月第1周.md").read_text(encoding="utf-8")
+    import json
+    queue = json.loads((ROOT / "data" / "review" / "review_queue_2026年12月第1周.json").read_text(encoding="utf-8"))
+    publish, _ = build_publish_markdown(md, mode="e", review_queue=queue, use_llm=False)
+    headings = [line for line in publish.splitlines() if line.startswith("### ")]
+    assert len(headings) == 20
+    assert "汇丰" in headings[0]
+    assert "中国银行｜关于12月6日系统升级" in headings[-1]
+    assert all("银行" in heading or "农行" in heading for heading in headings)
+
+
 def test_render_mode_d_sample():
     md = (ROOT / "data" / "mode_d_merged.md").read_text(encoding="utf-8")
     publish_md, title = build_publish_markdown(md)
