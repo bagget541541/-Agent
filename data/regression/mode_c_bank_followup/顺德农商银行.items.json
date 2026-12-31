@@ -1,0 +1,365 @@
+[
+  {
+    "item_id": "c8189b7e02ab",
+    "source": "website",
+    "source_type": "官网公告",
+    "category": "其他",
+    "bank": "顺德农商银行",
+    "issuer_bank": "顺德农商银行",
+    "publisher_name": "",
+    "source_name": "",
+    "title": "顺德农商银行关于撤销番禺石楼支行在行式自助银行的公告",
+    "raw_title": "顺德农商银行关于撤销番禺石楼支行在行式自助银行的公告",
+    "normalized_title": "顺德农商银行关于撤销番禺石楼支行在行式自助银行的公告",
+    "display_title": "顺德农商银行关于撤销番禺石楼支行在行式自助银行的公告",
+    "highlight_summary": "",
+    "title_source": "",
+    "url": "https://www.sdebank.com/mainsite/index/ggyw/2026123109181882648/index.html",
+    "raw_text": "现将相关情况公告如下:\n一、自2027年2月28日24:00起，我行正式撤销番禺石楼支行在行式自助银行，撤销后该自助银行将终止提供自助金融服务；\n二、如您需办理业务，可前往我行番禺石楼支行（地址：  广州市番禺区石楼镇莲港大道93号1楼自编1-2号，电话：  020-23886901）办理，也可前往我行其他营业网点或通过手机银行、网上银行等线上渠道办理。\n感谢您对我行的支持，由此带来的不便，敬请谅解，我行将一如既往为您提供优质服务。如有疑问请致电我行服务热线0757-22223388。\n特此公告。\n广东顺德农村商业银行股份有限公司 2026年12月31日",
+    "content_blocks": [
+      {
+        "type": "article_text",
+        "text": "尊敬的客户：",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "因业务发展需要，我行将撤销番禺石楼支行在行式自助银行，现将相关情况公告如下:",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "一、自2027年2月28日24:00起，我行正式撤销番禺石楼支行在行式自助银行，撤销后该自助银行将终止提供自助金融服务；",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "二、如您需办理业务，可前往我行番禺石楼支行（地址：  广州市番禺区石楼镇莲港大道93号1楼自编1-2号，电话：  020-23886901）办理，也可前往我行其他营业网点或通过手机银行、网上银行等线上渠道办理。",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "感谢您对我行的支持，由此带来的不便，敬请谅解，我行将一如既往为您提供优质服务。如有疑问请致电我行服务热线0757-22223388。",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "特此公告。",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "广东顺德农村商业银行股份有限公司 2026年12月31日",
+        "confidence": 0.95
+      }
+    ],
+    "images": [],
+    "structured": {
+      "消息内容": "现将相关情况公告如下:\n一、自2027年2月28日24:00起，我行正式撤销番禺石楼支行在行式自助银行，撤销后该自助银行将终止提供自助金融服务；\n二、如您需办理业务，可前往我行番禺石楼支行（地址：  广州市番禺区石楼镇莲港大道93号1楼自编1-2号，电话：  020-23886901）办理，也可前往我行其他营业网点或通过手机银行、网上银行等线上渠道办理。\n感谢您对我行的支持，由此带来的不便，敬请谅解，我行将一如既往为您提供优质服务。如有疑问请致电我行服务热线0757-22223388。\n特此公告。\n广东顺德农村商业银行股份有限公司 2026年12月31日",
+      "点评": ""
+    },
+    "structured_clean": {},
+    "author": "顺德农商银行",
+    "publish_time": "2026.12.31",
+    "extracted_at": "2026-12-31T15:12:53",
+    "confidence": {},
+    "evidence": {},
+    "noise_flags": [],
+    "review_flags": [],
+    "category_candidates": [],
+    "article_id": "",
+    "topic_id": "",
+    "source_article_title": "",
+    "is_multi_topic_split": false,
+    "topic_split_confidence": 0.0,
+    "topic_split_signals": [],
+    "target_audience": "",
+    "key_benefits": [],
+    "fee_assessment": "",
+    "worth_applying": [],
+    "priority_emoji": "",
+    "source_url": "https://www.sdebank.com/mainsite/index/ggyw/2026123109181882648/index.html",
+    "canonical_url": "",
+    "url_hash": "",
+    "fetch_status": "ok",
+    "ocr_status": "skipped",
+    "extraction_status": "SUCCESS",
+    "content_text_ratio": 0.0,
+    "image_count": 0,
+    "evidence_coverage": 1.0,
+    "review_reasons": [],
+    "field_evidence": []
+  },
+  {
+    "item_id": "47f7e4ca375d",
+    "source": "website",
+    "source_type": "官网公告",
+    "category": "权益变更",
+    "bank": "顺德农商银行",
+    "issuer_bank": "顺德农商银行",
+    "publisher_name": "",
+    "source_name": "",
+    "title": "关于调整信用卡动账短信通知服务规则的公告",
+    "raw_title": "关于调整信用卡动账短信通知服务规则的公告",
+    "normalized_title": "关于调整信用卡动账短信通知服务规则的公告",
+    "display_title": "关于调整信用卡动账短信通知服务规则的公告",
+    "highlight_summary": "",
+    "title_source": "",
+    "url": "https://www.sdebank.com/mainsite/index/ggyw/2026122917341196526/index.html",
+    "raw_text": "现将具体内容公告如下：\n自2027年3月1日起 ，对于 未在我行开通信用卡短信服务的客户 ，我行信用卡动账交易短信通知服务将调整为： 对单笔交易金额满300元（含）以上的动账交易发送短信提醒；单笔交易金额不足300元的动账交易，将不再另行发送短信通知。\n如您需要查收 全量动账交易 （含300元以下小额交易）的详细信息，建议您 关注并绑定“顺德农商银行信用卡”微信公众号 。 绑定成功后，即可享受每笔动账交易免费微信实时提醒服务 ，消费、取现、还款等动账信息一目了然，助您更便捷地管理账户安全。\n一、微信公众号绑卡指引：\n1.打开微信APP，搜索并关注“ 顺德农商银行信用卡 ”官方微信公众号；\n2.进入公众号后，点击底部菜单栏“ 用卡.客服 ”—“ 绑卡 ”，或直接在对话框回复“ 绑定 ”后，根据提示操作；\n3.按页面提示输入 证件号码 及 预留手机短信验证码 等信息，完成身份验证后即可绑定成功；\n4.绑卡成功后，您的每一笔信用卡动账交易均将通过微信公众号进行实时推送提醒。\n二、温馨提示：\n1.微信公众号交易推送为我行免费提供的增值服务，其推送时效可能受网络状况、微信平台运行等外部因素影响；如您需查询动账交易的记账情况，也可通过我行手机银行APP、“顺德农商银行信用卡”微信公众号、“顺德农商银行消费金融”微信小程序等渠道的“账单查询”功能进行查询。\n2.请您注意妥善保管卡片信息、交易密码及短信验证码，切勿向他人透露，谨防电信网络诈骗，切实保护您的资金安全。\n如有疑问，欢迎致电我行信用卡客户服务热线 4008003888 进行咨询，我行将竭诚为您服务。\n特此公告。\n广东顺德农村商业银行股份有限公司 2026年12月29日",
+    "content_blocks": [
+      {
+        "type": "article_text",
+        "text": "尊敬的客户：",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "为向您提供更为精准、高效的动账提醒服务，减少小额交易短信对您的打扰，我行拟对信用卡动账交易短信通知规则进行优化调整。现将具体内容公告如下：",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "自2027年3月1日起 ，对于 未在我行开通信用卡短信服务的客户 ，我行信用卡动账交易短信通知服务将调整为： 对单笔交易金额满300元（含）以上的动账交易发送短信提醒；单笔交易金额不足300元的动账交易，将不再另行发送短信通知。",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "如您需要查收 全量动账交易 （含300元以下小额交易）的详细信息，建议您 关注并绑定“顺德农商银行信用卡”微信公众号 。 绑定成功后，即可享受每笔动账交易免费微信实时提醒服务 ，消费、取现、还款等动账信息一目了然，助您更便捷地管理账户安全。",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "一、微信公众号绑卡指引：",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "1.打开微信APP，搜索并关注“ 顺德农商银行信用卡 ”官方微信公众号；",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "2.进入公众号后，点击底部菜单栏“ 用卡.客服 ”—“ 绑卡 ”，或直接在对话框回复“ 绑定 ”后，根据提示操作；",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "3.按页面提示输入 证件号码 及 预留手机短信验证码 等信息，完成身份验证后即可绑定成功；",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "4.绑卡成功后，您的每一笔信用卡动账交易均将通过微信公众号进行实时推送提醒。",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "二、温馨提示：",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "1.微信公众号交易推送为我行免费提供的增值服务，其推送时效可能受网络状况、微信平台运行等外部因素影响；如您需查询动账交易的记账情况，也可通过我行手机银行APP、“顺德农商银行信用卡”微信公众号、“顺德农商银行消费金融”微信小程序等渠道的“账单查询”功能进行查询。",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "2.请您注意妥善保管卡片信息、交易密码及短信验证码，切勿向他人透露，谨防电信网络诈骗，切实保护您的资金安全。",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "如有疑问，欢迎致电我行信用卡客户服务热线 4008003888 进行咨询，我行将竭诚为您服务。",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "特此公告。",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "广东顺德农村商业银行股份有限公司 2026年12月29日",
+        "confidence": 0.95
+      }
+    ],
+    "images": [],
+    "structured": {
+      "消息时间": "2026.12.29",
+      "影响范围": "",
+      "变更内容": "现将具体内容公告如下：\n自2027年3月1日起 ，对于 未在我行开通信用卡短信服务的客户 ，我行信用卡动账交易短信通知服务将调整为： 对单笔交易金额满300元（含）以上的动账交易发送短信提醒；单笔交易金额不足300元的动账交易，将不再另行发送短信通知。\n如您需要查收 全量动账交易 （含300元以下小额交易）的详细信息，建议您 关注并绑定“顺德农商银行信用卡”微信公众号 。 绑定成功后，即可享受每笔动账交易免费微信实时提醒服务 ，消费、取现、还款等动账信息一目了然，助您更便捷地管理账户安全。\n一、微信公众号绑卡指引：\n1.打开微信APP，搜索并关注“ 顺德农商银行信用卡 ”官方微信公众号；\n2.进入公众号后，点击底部菜单栏“ 用卡.客服 ”—“ 绑卡 ”，或直接在对话框回复“ 绑定 ”后，根据提示操作；\n3.按页面提示输入 证件号码 及 预留手机短信验证码 等信息，完成身份验证后即可绑定成功；\n4.绑卡成功后，您的每一笔信用卡动账交易均将通过微信公众号进行实时推送提醒。\n二、温馨提示：\n1.微信公众号交易推送为我行免费提供的增值服务，其推送时效可能受网络状况、微信平台运行等外部因素影响；如您需查询动账交易的记账情况，也可通过我行手机银行APP、“顺德农商银行信用卡”微信公众号、“顺德农商银行消费金融”微信小程序等渠道的“账单查询”功能进行查询。\n2.请您注意妥善保管卡片信息、交易密码及短信验证码，切勿向他人透露，谨防电信网络诈骗，切实保护您的资金安全。\n如有疑问，欢迎致电我行信用卡客户服务热线 4008003888 进行咨询，我行将竭诚为您服务。\n特此公告。\n广东顺德农村商业银行股份有限公司 2026年12月29日",
+      "变更分析": ""
+    },
+    "structured_clean": {},
+    "author": "顺德农商银行",
+    "publish_time": "2026.12.29",
+    "extracted_at": "2026-12-31T15:13:15",
+    "confidence": {},
+    "evidence": {},
+    "noise_flags": [],
+    "review_flags": [],
+    "category_candidates": [],
+    "article_id": "",
+    "topic_id": "",
+    "source_article_title": "",
+    "is_multi_topic_split": false,
+    "topic_split_confidence": 0.0,
+    "topic_split_signals": [],
+    "target_audience": "",
+    "key_benefits": [],
+    "fee_assessment": "",
+    "worth_applying": [],
+    "priority_emoji": "",
+    "source_url": "https://www.sdebank.com/mainsite/index/ggyw/2026122917341196526/index.html",
+    "canonical_url": "",
+    "url_hash": "",
+    "fetch_status": "ok",
+    "ocr_status": "skipped",
+    "extraction_status": "SUCCESS",
+    "content_text_ratio": 0.0,
+    "image_count": 0,
+    "evidence_coverage": 1.0,
+    "review_reasons": [],
+    "field_evidence": [
+      {
+        "value": "300元",
+        "field": "amount",
+        "source_type": "page_text",
+        "image_id": "",
+        "quote": "自2027年3月1日起 ，对于 未在我行开通信用卡短信服务的客户 ，我行信用卡动账交易短信通知服务将调整为： 对单笔交易金额满300元（含）以上的动账交易发送短信提醒；单笔交易金额不足300元的动账交易，将不再另行发送短信通知。",
+        "confidence": 0.95,
+        "reason": ""
+      },
+      {
+        "value": "满300元",
+        "field": "threshold",
+        "source_type": "page_text",
+        "image_id": "",
+        "quote": "自2027年3月1日起 ，对于 未在我行开通信用卡短信服务的客户 ，我行信用卡动账交易短信通知服务将调整为： 对单笔交易金额满300元（含）以上的动账交易发送短信提醒；单笔交易金额不足300元的动账交易，将不再另行发送短信通知。",
+        "confidence": 0.95,
+        "reason": ""
+      },
+      {
+        "value": "300元",
+        "field": "amount",
+        "source_type": "page_text",
+        "image_id": "",
+        "quote": "如您需要查收 全量动账交易 （含300元以下小额交易）的详细信息，建议您 关注并绑定“顺德农商银行信用卡”微信公众号 。 绑定成功后，即可享受每笔动账交易免费微信实时提醒服务 ，消费、取现、还款等动账信息一目了然，助您更便捷地管理账户安全。",
+        "confidence": 0.95,
+        "reason": ""
+      }
+    ]
+  },
+  {
+    "item_id": "6c547940348a",
+    "source": "website",
+    "source_type": "官网公告",
+    "category": "其他",
+    "bank": "顺德农商银行",
+    "issuer_bank": "顺德农商银行",
+    "publisher_name": "",
+    "source_name": "",
+    "title": "广东顺德农村商业银行股份有限公司关于注销《中华人民共和国金融许可证》的公告",
+    "raw_title": "广东顺德农村商业银行股份有限公司关于注销《中华人民共和国金融许可证》的公告",
+    "normalized_title": "广东顺德农村商业银行股份有限公司关于注销《中华人民共和国金融许可证》的公告",
+    "display_title": "广东顺德农村商业银行股份有限公司关于注销《中华人民共和国金融许可证》的公告",
+    "highlight_summary": "",
+    "title_source": "",
+    "url": "https://www.sdebank.com/mainsite/index/ggyw/2026122818010296357/index.html",
+    "raw_text": "下列机构经国家金融监督管理总局佛山监管分局核准，注销《中华人民共和国金融许可证》。现对注销的金融许可证的内容予以公告：\n机构名称：广东顺德农村商业银行股份有限公司均安星槎分理处\n机构住所：佛山市顺德区均安镇星槎村委会长安路13、14号首层\n机构编码：B1055U344060141\n业务范围：许可该机构经营银行业监督管理机构依照有关法律、行政法规和其他规定批准的业务，经营范围以批准文件所列的为准。\n批准日期：2009年12月21日\n邮政编码：528329\n联系电话：0757-25382663\n发证机关：中国银行保险监督管理委员会佛山监管分局\n许可证流水号：00960847\n发证日期：2021年12月24日",
+    "content_blocks": [
+      {
+        "type": "article_text",
+        "text": "下列机构经国家金融监督管理总局佛山监管分局核准，注销《中华人民共和国金融许可证》。现对注销的金融许可证的内容予以公告：",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "机构名称：广东顺德农村商业银行股份有限公司均安星槎分理处",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "机构住所：佛山市顺德区均安镇星槎村委会长安路13、14号首层",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "机构编码：B1055U344060141",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "业务范围：许可该机构经营银行业监督管理机构依照有关法律、行政法规和其他规定批准的业务，经营范围以批准文件所列的为准。",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "批准日期：2009年12月21日",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "邮政编码：528329",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "联系电话：0757-25382663",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "发证机关：中国银行保险监督管理委员会佛山监管分局",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "许可证流水号：00960847",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "发证日期：2021年12月24日",
+        "confidence": 0.95
+      }
+    ],
+    "images": [],
+    "structured": {
+      "消息内容": "下列机构经国家金融监督管理总局佛山监管分局核准，注销《中华人民共和国金融许可证》。现对注销的金融许可证的内容予以公告：\n机构名称：广东顺德农村商业银行股份有限公司均安星槎分理处\n机构住所：佛山市顺德区均安镇星槎村委会长安路13、14号首层\n机构编码：B1055U344060141\n业务范围：许可该机构经营银行业监督管理机构依照有关法律、行政法规和其他规定批准的业务，经营范围以批准文件所列的为准。\n批准日期：2009年12月21日\n邮政编码：528329\n联系电话：0757-25382663\n发证机关：中国银行保险监督管理委员会佛山监管分局\n许可证流水号：00960847\n发证日期：2021年12月24日",
+      "点评": ""
+    },
+    "structured_clean": {},
+    "author": "顺德农商银行",
+    "publish_time": "2026.12.28",
+    "extracted_at": "2026-12-31T15:13:38",
+    "confidence": {},
+    "evidence": {},
+    "noise_flags": [],
+    "review_flags": [],
+    "category_candidates": [],
+    "article_id": "",
+    "topic_id": "",
+    "source_article_title": "",
+    "is_multi_topic_split": false,
+    "topic_split_confidence": 0.0,
+    "topic_split_signals": [],
+    "target_audience": "",
+    "key_benefits": [],
+    "fee_assessment": "",
+    "worth_applying": [],
+    "priority_emoji": "",
+    "source_url": "https://www.sdebank.com/mainsite/index/ggyw/2026122818010296357/index.html",
+    "canonical_url": "",
+    "url_hash": "",
+    "fetch_status": "ok",
+    "ocr_status": "skipped",
+    "extraction_status": "SUCCESS",
+    "content_text_ratio": 0.0,
+    "image_count": 0,
+    "evidence_coverage": 1.0,
+    "review_reasons": [],
+    "field_evidence": []
+  }
+]

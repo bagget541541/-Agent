@@ -74,6 +74,82 @@ def test_extract_date_supports_citic_compact_url_date():
     assert website_scraper._extract_date("https://creditcard.citicbank.cn/gonggao/news_260709.shtml") == "2026-07-09"
 
 
+def test_cgb_api_paginates_and_preserves_article_check_factor():
+    from types import SimpleNamespace
+
+    offsets = []
+    def post(url, json, timeout):
+        offsets.append(json["beginNum"])
+        index = json["beginNum"]
+        payload = {"header": {"errorCode": "000000"}, "body": {
+            "totalNum": "2", "articleOuterCovers": [{
+                "articleCode": f"ARTICLE{index}", "checkFactor": f"factor{index}",
+                "title": "关于新增发行广发菁选白金信用卡的公告",
+                "publishTime": "2026-12-10 11:26:08",
+            }],
+        }}
+        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: payload)
+
+    bank = website_scraper.BANK_CONFIGS["广发银行"]
+    entries = website_scraper.fetch_list_page(bank, SimpleNamespace(post=post))
+    assert offsets == [0, 1]
+    assert len(entries) == 2
+    assert entries[0]["date_str"] == "2026-12-10"
+    assert "articleCode=ARTICLE0&checkFactor=factor0" in entries[0]["url"]
+
+
+def test_cgb_detail_decodes_html_and_uses_publication_date():
+    from types import SimpleNamespace
+
+    body = "我行将于2027年3月18日起新增广发菁选白金信用卡，现将该产品收费标准公告如下，具体服务内容及收费标准以本公告为准。"
+    article = {"title": "关于新增发行广发菁选白金信用卡的公告",
+               "publishTime": "2026-12-10 11:26:08",
+               "content": f"&lt;p&gt;{body}&lt;/p&gt;&lt;p&gt;&lt;span&gt;202&lt;/span&gt;&lt;span&gt;6&lt;/span&gt;年&lt;span&gt;12&lt;/span&gt;月23日&lt;/p&gt;&lt;script&gt;noise()&lt;/script&gt;"}
+    payload = {"header": {"errorCode": "000000"}, "body": {"article": article}}
+    session = SimpleNamespace(post=lambda *a, **kw: SimpleNamespace(
+        raise_for_status=lambda: None, json=lambda: payload))
+    detail = website_scraper.fetch_detail_page(
+        "https://card.cgbchina.com.cn/gws-web/main/extends/detail.html?articleCode=A&checkFactor=B",
+        website_scraper.BANK_CONFIGS["广发银行"], session)
+    assert detail["content"] == body + "\n2026年12月23日"
+    assert detail["date_str"] == "2026-12-10"
+    assert website_scraper._usable_detail_content(detail["content"])
+
+
+def test_cgb_api_error_is_not_an_empty_list():
+    from types import SimpleNamespace
+    import pytest
+
+    payload = {"header": {"errorCode": "INVALID", "errorMsg": "查询失败"}}
+    session = SimpleNamespace(post=lambda *a, **kw: SimpleNamespace(
+        raise_for_status=lambda: None, json=lambda: payload))
+    with pytest.raises(ValueError, match="INVALID"):
+        website_scraper.fetch_list_page(website_scraper.BANK_CONFIGS["广发银行"], session)
+
+
+def test_citic_detail_keeps_short_notice_and_excludes_footer(monkeypatch):
+    from types import SimpleNamespace
+
+    title = "关于停止发行中信银行奥卡联名信用卡的公告"
+    body = "自2027年1月28日0时起，我行将停止办理奥卡联名信用卡的申请、补卡、换卡及到期续卡业务。"
+    html = f'''<html><head><title>{title}</title></head><body>
+      <div id="list-detail" class="gonggao_con_left">
+        <p>尊敬的客户：</p><p>{body}</p><p>特此公告。</p>
+        <p>中信银行股份有限公司信用卡中心</p>
+        <div class="gg_page_btn">上一篇 下一篇</div>
+      </div><aside>免费申请 关于我们 人才招聘</aside></body></html>'''
+    session = SimpleNamespace(get=lambda *a, **kw: SimpleNamespace(
+        text=html, content=html.encode("utf-8"), encoding="utf-8", apparent_encoding="utf-8", headers={}))
+    monkeypatch.setattr(website_scraper, "HAS_SELENIUM", False)
+    detail = website_scraper.fetch_detail_page(
+        "https://creditcard.citicbank.cn/gonggao/news_261209.shtml",
+        website_scraper.BANK_CONFIGS["中信银行"], session)
+    assert body in detail["content"]
+    assert detail["content"].startswith("尊敬的客户：")
+    assert website_scraper._usable_detail_content(detail["content"])
+    assert not any(x in detail["content"] for x in ("上一篇", "下一篇", "免费申请", "人才招聘"))
+
+
 def test_fallback_links_finds_hxb_detail_when_list_item_selector_changes():
     soup = website_scraper.BeautifulSoup(
         '<div class="new-row"><a href="/card/cn/khfw/zygg/2026/07/138840.shtml">关于信用卡服务调整的公告</a></div>',

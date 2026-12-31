@@ -12,6 +12,8 @@ Usage:
     # result == {"category": "活动", "category_candidates": [...], "evidence": [...]}
 """
 
+import re
+
 from common.schema import STANDARD_CATEGORIES
 
 
@@ -67,6 +69,13 @@ def _tier1_strong_rules(title: str) -> dict | None:
     """Check strong rules. Returns None if no rule matches."""
     if not title:
         return None
+    if re.search(r'(?:外呼|外显).*?(?:电话|号码)', title):
+        return {'category': '公告', 'category_candidates': [('公告', .95)],
+                'evidence': ['外呼联系号码公示属于服务通知']}
+    if (re.search(r'收费|手续费|费率|年费', title) and re.search(r'优惠|减免|豁免', title)
+            and re.search(r'公示|公告|通知', title)):
+        return {'category': '权益变更', 'category_candidates': [('权益变更', .93)],
+                'evidence': ['服务收费优惠规则公示']}
     for cat, keywords, confidence in _STRONG_RULES:
         if any(kw in title for kw in keywords):
             return {

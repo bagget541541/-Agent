@@ -257,16 +257,38 @@ LLM 整体分析生成持卡建议
 ### Mode C: 仅数据处理
 
 ```
-用户输入 URL 列表 → wechat-article-extractor + news-analyzer
+用户输入公众号 URL → wechat-article-extractor
+用户输入通用网页 URL → news-analyzer/extract_content.py
+银行公告自动采集 → news-analyzer/website_scraper.py
+  银行配置列表 → 日期筛选 → 公告详情／API → HTML表格／正文图OCR／PDF
         │
         ▼
   Step 3: 分类 + 合并 → batch_merged.json
         │
         ▼
-  Step 4: Word 周报 ← 图片自动过滤
+  Step 4: 周报输出 ← 图片自动过滤
         │               (装饰图/纯色图/图标/分割线)
         ▼
-  输出 Word 周报（跳过持卡分析 + 归档）
+  输出 Markdown 周报（跳过持卡分析 + 归档）
+```
+
+银行公告走 `step2_fetch_bank_news → scrape_bank → fetch_detail_page → step3_merge`；提供链接的通用网页走 `step1_fetch_webpages`，是独立入口。核验银行采集覆盖时，应从配置列表自动发现文章，不能以单独解析给定 URL 代替。
+
+公告来源在 `news-analyzer/scripts/website_scraper.py` 的 `BANK_CONFIGS` 中维护。`notice_list_urls` 补充重要公告和收费栏目；`detail_url_pattern` 限定公告链接，避免混入导航；详情选择器按配置顺序回退。接口的记录编号与业务公告编号分别保留，分页有界且去重。
+
+正文提取由 `common/web_documents.py` 统一处理：HTML 表格保留行列与合并单元格，正文图片补 OCR，PDF 保留页码、表格及来源。识别 HTTP 200 访问异常页、空正文、附件失败等情况；收费图片表及未核实的 PDF 表格进入复核。**成功下载不等于可直接发布**：`NEEDS_REVIEW / PARTIAL / FETCH_FAILED / OCR_FAILED` 内容由现有报告门禁拦截。收费参考文件的路径日期不作为新闻发布日期。
+
+安装依赖使用 `pip install -r requirements.txt`。PDF 提取依赖 PyMuPDF，正文图识别依赖 RapidOCR；浏览器回退使用 Playwright 与本机 Chrome。缺少依赖或识别失败会保留复核原因。
+
+回归说明及可复现脚本：
+
+- [民生、宁波图文与 PDF 核验](data/regression/mode_c_bank_documents/analysis.md)：`run_bank_flow.py` 验证列表到报告；`verify_bank_references.py` 验证参考 PDF。
+- [交行、顺德农商、浦发核验](data/regression/mode_c_bank_followup/analysis.md)：`run_production.py` 验证银行生产流程；`check_results.py` 核对三个样本的事实与报告门禁。
+
+相关回归测试（215 项通过；离线执行，不依赖上述线上公告保持不变）：
+
+```powershell
+python -X utf8 -m pytest tests/test_news_analyzer tests/test_common/test_classifier.py tests/test_common/test_display_fields.py tests/test_mode_c_report_gate.py tests/test_common/test_mode_c.py tests/test_common/test_normalizer.py tests/test_generate_report.py -q
 ```
 
 ### 统一数据格式 `CreditCardBatch`

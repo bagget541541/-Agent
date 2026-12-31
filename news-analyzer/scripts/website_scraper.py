@@ -33,11 +33,12 @@ import ssl
 import sys
 import argparse
 import hashlib
+from html import unescape
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Optional
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse, parse_qs, urlencode
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -61,6 +62,7 @@ if _PROJECT_ROOT not in sys.path:
 
 from common.schema import CreditCardItem, CreditCardBatch, normalize_category
 from common.classifier import classify_item
+from common.web_documents import blocked_html, extract_html, extract_pdf, browser_document
 
 # ════════════════════════════════════════════════════════════════
 # 低价值公告过滤关键词
@@ -138,6 +140,8 @@ class BankConfig:
     url_prefix_skip: list = field(default_factory=lambda: ["#", "javascript"])  # 跳过链接
     detail_url_pattern: str = ""                 # 详情链接兜底正则（列表 DOM 结构变化时使用）
     max_fallback_links: int = 50                 # 兜底扫描最多保留链接数
+    notice_list_urls: list = field(default_factory=list)  # 与活动列表并行发现的公告/价目表栏目
+    max_list_pages: int = 5  # 有界分页，并对服务端重复返回页面去重
 
     def __post_init__(self):
         if not self.short_name:
@@ -171,6 +175,37 @@ for kw in LOW_VALUE_KEYWORDS:
 # ── 预置银行配置（按需扩展） ───────────────────────────
 
 BANK_CONFIGS: dict[str, BankConfig] = {}
+
+_CMBC_ACTIVITY_HOME = "https://creditcard.cmbc.com.cn/tyglweb/home/cn/web/wonderful/active/list_1.shtml"
+BANK_CONFIGS["民生银行"] = BankConfig(
+    name="民生银行",
+    list_url=urljoin(_CMBC_ACTIVITY_HOME, "hot/list_1.shtml"),
+    list_item_selector="li.discount-list",
+    link_selector=("a.trends-group-list__link[href]", "href"),
+    title_selector=(".trends-group-list__h5", "text"),
+    date_selector=(".discount-tag", "text"),
+    detail_title_selector=".accordion-detail-head-title, head > title",
+    detail_date_selector=".accordion-detail-head",
+    detail_content_selector=".accordion-detail-box, .dialog, .popupRule, body",
+    notice_list_urls=["https://creditcard.cmbc.com.cn/tyglweb/home/cn/web/customer/import/list_1.shtml"],
+)
+
+_ICBC_CREDITCARD_ACTIVITY_URL = "https://www.icbc.com.cn/column/1438058326469787985.html"
+BANK_CONFIGS["工商银行"] = BankConfig(
+    name="工商银行",
+    short_name="工行",
+    list_url=_ICBC_CREDITCARD_ACTIVITY_URL,
+    insecure=True,
+    list_item_selector="",
+    detail_title_selector=".detailBox h1, .detailBox .title, h1, title",
+    detail_date_selector="",
+    detail_content_selector=".detailBox, #detailCon",
+    detail_remove_selectors=["script", "style", "nav", ".crumbs", ".MsgBox111"],
+    detail_start_markers=["活动时间", "尊敬的客户", "活动内容", "一、"],
+    detail_end_markers=["客户服务热线", "网站地图", "Copyright"],
+    url_prefix_required="https://www.icbc.com.cn/page/",
+    detail_url_pattern=r"/page/\d+\.html$",
+)
 
 # 邮政储蓄银行（已验证可用）
 BANK_CONFIGS["邮政储蓄银行"] = BankConfig(
@@ -221,7 +256,8 @@ BANK_CONFIGS["中信银行"] = BankConfig(
     date_format="%Y-%m-%d",
     detail_title_selector="h1, .title, .article-title",
     detail_date_selector=".date, .time, .article-date",
-    detail_content_selector=".content, .article-content, .detail-content",
+    detail_content_selector="#list-detail, .gonggao_con_left, .content, .article-content, .detail-content",
+    detail_remove_selectors=[".gg_page_btn"],
     detail_url_pattern=r"/gonggao/news_\d{6}\.shtml$",
 )
 
@@ -270,11 +306,11 @@ BANK_CONFIGS["华夏银行"] = BankConfig(
 BANK_CONFIGS["浦发银行"] = BankConfig(
     name="浦发银行",
     short_name="浦发",
-    list_url="https://ccc.spdb.com.cn/news/zxgg/",
+    list_url="https://www.spdbccc.com.cn/news/zxgg/",
     encoding="utf-8",
     list_item_selector=".newsright_news",
     link_selector=(".newsright_newsb a", "href"),
-    title_selector=(".newsright_newsb a", "title"),
+    title_selector=(".newsright_newsb a", "text"),
     date_selector=(".newsright_newsc", "text"),
     date_format="%Y-%m-%d",
     detail_title_selector=".main_body_left_noticetitle, h1, .title, .article-title",
@@ -283,6 +319,18 @@ BANK_CONFIGS["浦发银行"] = BankConfig(
 )
 
 # 南京银行（banks_parser_v2 用 requests + .erji_lib 选择器）
+BANK_CONFIGS["顺德农商银行"] = BankConfig(
+    name="顺德农商银行", short_name="顺德农商",
+    list_url="https://www.sdebank.com/mainsite/index/ggyw/index.html",
+    insecure=True,
+    list_item_selector="li", link_selector=("a[href]", "href"),
+    title_selector=(".txt", "text"), date_selector=(".time", "text"),
+    detail_title_selector="#detail .detail .title, #detail .title, h1",
+    detail_date_selector=".head_time",
+    detail_content_selector=".detail_content",
+    detail_url_pattern=r"/mainsite/index/ggyw/\d{8,}/index\.html$",
+)
+
 BANK_CONFIGS["南京银行"] = BankConfig(
     name="南京银行",
     short_name="南京",
@@ -298,12 +346,12 @@ BANK_CONFIGS["南京银行"] = BankConfig(
     detail_content_selector=".content, .detail-content, .article-content",
 )
 
-# 广发银行（banks_parser_v2 中为纯静态列表页，通用选择器）
+# 广发银行信用卡最新公告（新版官网通过 JSON 接口加载）
 BANK_CONFIGS["广发银行"] = BankConfig(
     name="广发银行",
     short_name="广发",
-    list_url="https://card.cgbchina.com.cn/Channel/23357188",
-    encoding="gbk",  # 广发官网实际为 GBK 编码
+    list_url="https://card.cgbchina.com.cn/gws-web/main/extends/list.html?channelCode=ZXPD200008506&checkFactor=a3edec3e2a537c89efbd2329a497fe",
+    encoding="utf-8",
     list_item_selector="li, tr, article",
     link_selector=("a", "href"),
     title_selector=("a", "text"),
@@ -423,6 +471,11 @@ BANK_CONFIGS["宁波银行"] = BankConfig(
     title_selector=("a", "text"),
     date_selector=("span.date, .time, td:nth-child(2)", "text"),
     date_format="%Y-%m-%d",
+    notice_list_urls=["https://www.nbcb.com.cn/mobile/home/important_notices/",
+                      "https://www.nbcb.com.cn/home_page/jrxx/fwsfcx/"],
+    detail_title_selector=".p1, h1, .title, .article-title",
+    detail_date_selector=".datetime, .date, .time",
+    detail_content_selector=".cmscont, .main_con, .TRS_Editor, .article-content, #content",
 )
 
 # 汇丰银行（banks_parser_v2 使用 requests + expander 结构，此处以默认选择器尝试）
@@ -870,7 +923,7 @@ def _cleanup_detail_content(content: str, bank: Optional[BankConfig], title: str
         if positions:
             content = content[:min(positions)]
 
-    real_start_markers = [title, "尊敬的客户：", "尊敬的持卡人：", "为更好地", "为保障您的权益", "现将", "特此公告"]
+    real_start_markers = [title, "尊敬的客户：", "尊敬的持卡人：", "为更好地", "为保障您的权益", "现将"]
     for marker in real_start_markers:
         if not marker:
             continue
@@ -898,6 +951,8 @@ def _extract_date(text: str, last: bool = False) -> str:
         r"(\d{4})[-/](\d{1,2})[-/](\d{1,2})",
         r"(\d{4})年(\d{1,2})月(\d{1,2})日?",
         r"(\d{4})\.(\d{1,2})\.(\d{1,2})",
+        # Dated CMS paths and uploaded attachment filenames; not arbitrary digit strings.
+        r"(?:/|[Pp]0)(20\d{2})(0[1-9]|1[0-2])([0-2]\d|3[01])",
         # 中信公告 URL：news_260709.shtml
         r"(?:news[_-])?(\d{2})(\d{2})(\d{2})(?=\.(?:shtml|html)(?:$|[?#]))",
     ]
@@ -1105,12 +1160,13 @@ def _parse_static_reference(session, bank, url):
         soup = BeautifulSoup(response.text, "html.parser")
 
         items = []
-        for tag in soup.find_all(["li", "tr", "article"]):
+        candidates = soup.select(bank.list_item_selector) if bank.list_item_selector else []
+        for tag in candidates or soup.find_all(["li", "tr", "article"]):
             link = tag.find("a", href=True)
             if not link:
                 continue
 
-            title = _clean_title(link.get("title") or link.get_text(" ", strip=True))
+            title = _clean_title(_get_text(tag, bank.title_selector) or link.get("title") or link.get_text(" ", strip=True))
             if len(title) < 6 or len(title) > 120:
                 continue
 
@@ -1152,6 +1208,82 @@ def _parse_static_reference(session, bank, url):
 
 
 
+def _cgb_api(session, endpoint: str, params: dict) -> dict:
+    """读取新版广发官网公开查询接口；业务错误不能当作空列表。"""
+    response = session.post(
+        "https://card.cgbchina.com.cn/gws/info/" + endpoint,
+        json=params, timeout=30,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    header = payload.get("header") or {}
+    if header.get("errorCode") != "000000" or not isinstance(payload.get("body"), dict):
+        raise ValueError(f"广发公告接口失败: {header.get('errorCode')} {header.get('errorMsg', '')}")
+    return payload["body"]
+
+
+def _parse_cgb_notices(session, bank: BankConfig, url: str) -> list[dict]:
+    query = parse_qs(urlparse(url).query)
+    params = {
+        "channelCode": query["channelCode"][0],
+        "checkFactor": query["checkFactor"][0],
+        "beginNum": 0, "fetchNum": 50, "status": "0",
+    }
+    entries, seen = [], set()
+    while True:
+        data = _cgb_api(session, "selectPageInfoByChanId.fun", params)
+        rows = data.get("articleOuterCovers")
+        if not isinstance(rows, list):
+            raise ValueError("广发公告接口缺少 articleOuterCovers")
+        total = int(data["totalNum"])
+        if not rows:
+            if params["beginNum"] < total:
+                raise ValueError("广发公告分页提前返回空列表")
+            break
+        previous_count = len(seen)
+        for row in rows:
+            code = row.get("articleCode")
+            if not code or code in seen:
+                continue
+            seen.add(code)
+            title = (row.get("title") or "").strip()
+            date = _extract_date(row.get("publishTime") or "")
+            if not title or not date or bank.is_low_value(title):
+                continue
+            link = "https://card.cgbchina.com.cn/gws-web/main/extends/detail.html?" + urlencode({
+                "articleCode": code, "checkFactor": row.get("checkFactor") or "",
+            })
+            entries.append({"title": title, "url": link, "date_str": date})
+        if len(seen) == previous_count:
+            raise ValueError("广发公告分页重复，未取得下一页")
+        params["beginNum"] += len(rows)
+        if params["beginNum"] >= total:
+            break
+    return entries
+
+
+def _fetch_cgb_detail(session, url: str) -> dict:
+    query = parse_qs(urlparse(url).query)
+    data = _cgb_api(session, "selectInfoDetail.fun", {
+        "articleCode": query["articleCode"][0],
+        "checkFactor": query.get("checkFactor", [""])[0], "status": "0",
+    })
+    article = data.get("article") or {}
+    soup = BeautifulSoup(unescape(article.get("content") or ""), "html.parser")
+    for node in soup(["script", "style", "nav", "footer", "noscript"]):
+        node.decompose()
+    # 编辑器用多个 span 拆分日期、金额；只在段落/单元格之间保留换行。
+    for node in soup(["span", "a", "strong", "b", "em", "i", "font"]):
+        node.unwrap()
+    soup.smooth()
+    return {
+        "title": (article.get("title") or "").strip(),
+        "date_str": _extract_date(article.get("publishTime") or ""),
+        "content": soup.get_text(separator="\n", strip=True),
+        "noise_info": {"source": "cgb_api"},
+    }
+
+
 _SPECIAL_LIST_FETCHERS = {
     "农业银行活动": _parse_abc_promo,
     "农业银行": _parse_abc_notice,
@@ -1159,12 +1291,60 @@ _SPECIAL_LIST_FETCHERS = {
     "平安银行": _parse_pingan,
     "汇丰银行": _parse_hsbc,
     "华夏银行": _parse_static_reference,
-    "广发银行": _parse_static_reference,
+    "广发银行": _parse_cgb_notices,
     "兴业银行": _parse_static_reference,
     "东亚银行": _parse_static_reference,
     "宁波银行": _parse_static_reference,
     "中国银行": _parse_static_reference,
 }
+
+
+def _parse_icbc_activities(session: requests.Session, bank: BankConfig, bank_url: str) -> list[dict]:
+    """读取工行信用卡优惠活动栏目 API 的分页数据。"""
+    page_url = session.get(bank_url, timeout=30).url
+    api_url = "https://papi.icbc.com.cn/cmspage/columns/webpart/webservice/channelSummaryList"
+    params = {
+        "cisCode": "",
+        "customerGroupNoList": "",
+        "isBindGroup": "true",
+        "currentColumnId": "1438058326469787985",
+        "summaryColumnId": "1438058319784067091",
+        "displayTopPostings": "0",
+        "needDisplayChildrenPostings": "true",
+        "author": "牡丹卡",
+        "enablePager": "true",
+        "page": 1,
+        "size": 15,
+        "isUseDomain": "false",
+        "domainName": "",
+    }
+    entries = []
+    while True:
+        response = session.get(api_url, params=params, headers={"Referer": page_url}, timeout=30)
+        response.raise_for_status()
+        payload = response.json()
+        data = payload.get("data") or {}
+        postings = data.get("postings") or []
+        if not postings:
+            if params["page"] == 1:
+                raise ValueError("工行信用卡活动 API 未返回记录")
+            break
+        for posting in postings:
+            title = (posting.get("displayName") or posting.get("contentTitle") or posting.get("name") or "").strip()
+            path = (posting.get("path") or "").strip()
+            published = posting.get("publishedDate")
+            if not title or not path or not re.fullmatch(r"/page/\d+\.html", path):
+                continue
+            date_str = datetime.fromtimestamp(int(published) / 1000).strftime("%Y-%m-%d") if published else ""
+            url = urljoin("https://www.icbc.com.cn", path)
+            entries.append({"title": title, "url": url, "date_str": date_str})
+        if params["page"] >= int(data.get("totalPages") or params["page"]):
+            break
+        params["page"] += 1
+    return entries
+
+
+_SPECIAL_LIST_FETCHERS["工商银行"] = _parse_icbc_activities
 
 
 def _classify_items_old(items: list) -> tuple:
@@ -1310,30 +1490,45 @@ def _parse_bankcomm_api(session, bank: BankConfig, url: str) -> list[dict]:
         "tab": "1",
         "preview": "",
     }
-    response = session.post(
-        api_url,
-        json=payload,
-        timeout=30,
-        headers={"Referer": url, "Content-Type": "application/json"},
-    )
-    response.raise_for_status()
-    data = response.json().get("data") or {}
     results = []
-    for row in data.get("list") or []:
-        title = _clean_title(row.get("title") or row.get("summaryMsg") or "")
-        date = _extract_date(row.get("time") or row.get("publishTime") or "")
-        notice_id = str(row.get("id") or row.get("noticeId") or "").strip()
-        if not title or not date or not notice_id:
-            continue
-        detail_url = (
-            f"{url.split('?')[0].replace('notice.html', 'contentDetail')}"
-            f"?id={notice_id}&menuId=9999&listId=9999"
+    seen = set()
+    for page in range(1, bank.max_list_pages + 1):
+        response = session.post(
+            api_url, json={**payload, 'pageNo': page}, timeout=30,
+            headers={"Referer": url, "Content-Type": "application/json"},
         )
-        results.append({"title": title, "url": detail_url, "date_str": date})
+        response.raise_for_status()
+        body = response.json()
+        if str(body.get('returnCode', '000000')) not in {'000000', '0', '200'}:
+            raise ValueError(f"公告列表业务错误: {body.get('returnCode')}")
+        data = body.get('data') or {}
+        rows = data.get('list') or []
+        new_count = 0
+        for row in rows:
+            title = _clean_title(row.get('title') or row.get('summaryMsg') or '')
+            date = _extract_date(row.get('publishTime') or row.get('time') or '')
+            record_id = str(row.get('id') or '').strip()
+            notice_id = str(row.get('noticeId') or '').strip()
+            identity = notice_id or record_id
+            if not identity or identity in seen:
+                continue
+            seen.add(identity)
+            new_count += 1
+            if not title or not date or bank.is_low_value(title):
+                continue
+            base = api_url.rsplit('/', 1)[0]
+            detail_url = (base + '/noticeDetail?' + urlencode({'noticeId': notice_id}) if notice_id else
+                          url.split('?')[0].replace('notice.html', 'contentDetail') + '?' + urlencode({'id': record_id}))
+            results.append({'title': title, 'url': detail_url, 'date_str': date,
+                            'record_id': record_id, 'notice_id': notice_id})
+        total = data.get('total')
+        if not rows or not new_count or (total is not None and len(seen) >= int(total)):
+            break
     return results
 
 
 _SPECIAL_LIST_FETCHERS["交通银行"] = _parse_bankcomm_api
+_SPECIAL_LIST_FETCHERS["浦发银行"] = _parse_static_reference
 
 
 def _parse_bob(driver, bank_url: str) -> list[dict]:
@@ -1444,9 +1639,95 @@ def _fetch_with_selenium(bank: BankConfig) -> list[dict]:
             pass
 
 
-def fetch_list_page(bank: BankConfig) -> list[dict]:
+def _fetch_cmbc_activities(session: requests.Session, bank: BankConfig) -> list[dict]:
+    """读取民生热门活动 iframe 的静态分页。"""
+    home = session.get(_CMBC_ACTIVITY_HOME, timeout=20)
+    home.raise_for_status()
+    session.headers["Referer"] = home.url
+    pages = [bank.list_url]
+    seen_pages = set(pages)
+    entries = {}
+    page_prefix = bank.list_url.rsplit("/", 1)[0]
+    for page in pages:
+        response = session.get(page, timeout=20)
+        response.raise_for_status()
+        soup = BeautifulSoup(response.content, "html.parser", from_encoding=bank.encoding)
+        rows = soup.select(bank.list_item_selector)
+        if not rows:
+            raise ValueError(f"民生热门活动列表未返回活动记录: {page}")
+        for row in rows:
+            link = row.select_one(bank.link_selector[0])
+            title = _get_text(row, bank.title_selector)
+            date = _get_text(row, bank.date_selector)
+            if link and title and _parse_date(date, bank.date_format) and not bank.is_low_value(title):
+                url = urljoin(response.url, link["href"])
+                if url.startswith(bank.url_prefix_required + "/"):
+                    entries.setdefault(url, {"title": title, "url": url, "date_str": date})
+        for link in soup.select('a[href*="list_"]'):
+            url = urljoin(response.url, link["href"])
+            if url not in seen_pages and re.fullmatch(re.escape(page_prefix) + r"/list_\d+\.shtml", url):
+                seen_pages.add(url)
+                pages.append(url)
+    session.headers["Referer"] = bank.list_url
+    return list(entries.values())
+
+
+def _fetch_notice_lists(bank: BankConfig, session) -> list[dict]:
+    """Discover dated documents from configured columns, without supplied article URLs."""
+    results = []
+    for list_url in bank.notice_list_urls:
+        try:
+            response = session.get(list_url, timeout=30)
+            response.raise_for_status()
+            _set_best_encoding(response, bank.encoding)
+            html = response.text
+            if blocked_html(html):
+                html = browser_document(list_url)[0].decode('utf-8')
+            if blocked_html(html):
+                raise ValueError('公告列表仍为访问校验页')
+            soup = BeautifulSoup(html, 'html.parser')
+            nodes = soup.find_all('a', href=True) + soup.find_all(['iframe', 'embed', 'object'])
+            for link in nodes:
+                raw_href = link.get('href') or link.get('src') or link.get('data') or ''
+                if not raw_href:
+                    continue
+                href = urljoin(list_url, raw_href).split('#', 1)[0]
+                if not re.search(r'\.(?:s?html?|pdf)(?:[?#]|$)', href, re.I):
+                    continue
+                title = _clean_title(link.get('title') or link.get_text(' ', strip=True))
+                if link.name != 'a' and urlparse(href).path.lower().endswith('.pdf') and len(title) < 6:
+                    title = bank.name + '服务收费参考文件'
+                row = link.find_parent(['li', 'tr', 'article']) or link.parent
+                date = _extract_date(row.get_text(' ', strip=True), last=True) or _extract_date(href)
+                if len(title) < 6 or not date or bank.is_low_value(title):
+                    continue
+                if urlparse(href).hostname != urlparse(list_url).hostname:
+                    continue
+                results.append({'title': title, 'url': href, 'date_str': date,
+                                **({'reference_document': True, 'date_source': 'url_path'} if link.name != 'a' else {})})
+        except Exception as exc:
+            print(f'公告栏目抓取失败 {bank.name} {list_url}: {exc}', file=sys.stderr)
+    return results
+
+
+def fetch_list_page(bank: BankConfig, session: Optional[requests.Session] = None) -> list[dict]:
+    session = session if session is not None else create_session(bank)
+    # Failure of one source must not suppress the other sources.
+    results = _fetch_notice_lists(bank, session)
+    try:
+        results.extend(_fetch_primary_list_page(bank, session))
+    except Exception as exc:
+        if not bank.notice_list_urls:
+            raise
+        print(f'主列表抓取失败 {bank.name}: {exc}', file=sys.stderr)
+    return list({item['url']: item for item in results}.values())
+
+
+def _fetch_primary_list_page(bank: BankConfig, session: Optional[requests.Session] = None) -> list[dict]:
     """抓取银行公告列表页，返回 [{title, url, date_str}...]。"""
-    session = create_session(bank)
+    session = session if session is not None else create_session(bank)
+    if bank.name == "民生银行":
+        return _fetch_cmbc_activities(session, bank)
     results = []
 
     special_fetcher = _SPECIAL_LIST_FETCHERS.get(bank.name)
@@ -1488,11 +1769,10 @@ def fetch_list_page(bank: BankConfig) -> list[dict]:
         if not a_tag:
             continue
 
-        # 标题
-        if bank.title_selector[1] == "text":
-            title = a_tag.get_text(strip=True)
-        else:
-            title = a_tag.get(bank.title_selector[1], "").strip()
+        # 标题选择器属于列表项，可能指向链接内的独立标题 span。
+        title = _get_text(item, bank.title_selector)
+        if not title:
+            title = a_tag.get('title') or a_tag.get_text(' ', strip=True)
 
         if not title:
             continue
@@ -1506,6 +1786,9 @@ def fetch_list_page(bank: BankConfig) -> list[dict]:
             continue
         # 拼接完整 URL
         full_url = urljoin(bank.list_url, href)
+
+        if bank.detail_url_pattern and not re.search(bank.detail_url_pattern, full_url, re.I):
+            continue
 
         # 过滤链接前缀
         if bank.url_prefix_required and bank.url_prefix_required not in full_url:
@@ -1567,52 +1850,125 @@ def _fetch_detail_with_selenium(url: str) -> Optional[BeautifulSoup]:
                 pass
 
 
-def _fetch_bankcomm_detail_api(url: str, bank: BankConfig) -> Optional[dict]:
-    """交通银行详情页：从列表接口返回的 details 字段提取正文。"""
+def _extract_detail_document(html: str, url: str, bank: BankConfig, session) -> dict:
+    """Apply the same HTML, evidence and PDF attachment rules to pages and APIs."""
+    document = extract_html('<article>' + html + '</article>', url)
+    attachments = document.get('attachments', [])
+    for attachment in [a for a in attachments if urlparse(a['url']).path.lower().endswith('.pdf')][:5]:
+        try:
+            if attachment['url'] == url:
+                raise ValueError('self-referencing attachment')
+            attached = fetch_detail_page(attachment['url'], bank, session)
+            if not attached or attached.get('document_type') != 'pdf':
+                raise ValueError('attachment PDF unavailable')
+            document['content_blocks'].extend({**block, 'source_url': attachment['url']}
+                                               for block in attached['content_blocks'])
+            document['field_evidence'].extend(attached.get('field_evidence', []))
+            document['review_reasons'].extend(attached.get('review_reasons', []))
+            attachment['extracted'] = True
+        except Exception:
+            document['review_reasons'].append('attachment_fetch_failed')
+    if attachments and all(a.get('extracted') for a in attachments):
+        document['review_reasons'] = [r for r in document['review_reasons'] if r != 'attachment_not_extracted']
+    document['review_reasons'] = list(dict.fromkeys(document['review_reasons']))
+    document['extraction_status'] = 'NEEDS_REVIEW' if document['review_reasons'] else 'SUCCESS'
+    document['evidence_coverage'] = 0.0 if document['review_reasons'] else 1.0
+    document['content'] = '\n'.join(b['text'] for b in document['content_blocks'])
+    return document
+
+
+def _fetch_bankcomm_detail_api(url: str, bank: BankConfig, session=None) -> Optional[dict]:
+    """Resolve record ID to notice ID, then fetch the dedicated detail API."""
     from urllib.parse import parse_qs, urlparse
-    notice_id = (parse_qs(urlparse(url).query).get("id") or [""])[0]
-    if not notice_id:
+    query = parse_qs(urlparse(url).query)
+    notice_id = (query.get('noticeId') or [''])[0]
+    record_id = (query.get('id') or [''])[0]
+    if not notice_id and not record_id:
         return None
-    session = create_session(bank)
+    session = session if session is not None else create_session(bank)
     try:
-        response = session.post(
-            _bankcomm_api_url(bank.list_url),
-            json={"year": "", "month": "", "pageSize": 50, "pageNo": 1, "tab": "1", "preview": ""},
-            timeout=30,
-            headers={"Referer": bank.list_url, "Content-Type": "application/json"},
-        )
+        if not notice_id:
+            entries = _parse_bankcomm_api(session, bank, bank.list_url)
+            entry = next((e for e in entries if e.get('record_id') == record_id), None)
+            notice_id = (entry or {}).get('notice_id', '')
+            if not notice_id:
+                raise ValueError('未找到记录编号对应的公告编号')
+        endpoint = _bankcomm_api_url(bank.list_url).rsplit('/', 1)[0] + '/noticeDetail'
+        response = session.get(endpoint, params={'noticeId': notice_id}, timeout=30)
         response.raise_for_status()
-        rows = (response.json().get("data") or {}).get("list") or []
-        row = next((x for x in rows if str(x.get("id") or x.get("noticeId")) == notice_id), None)
-        if not row:
-            return None
-        html = row.get("details") or ""
+        payload = response.json()
+        if str(payload.get('returnCode', '000000')) not in {'000000', '0', '200'}:
+            raise ValueError(f"公告详情业务错误: {payload.get('returnCode')}")
+        row = payload.get('data') or {}
+        html = row.get('details') or ''
+        if not isinstance(html, str) or not html.strip() or html.strip() in {'0', 'null'}:
+            raise ValueError('公告详情正文为空')
+        document = _extract_detail_document(unescape(html), url, bank, session)
         return {
+            **document,
             "title": _clean_title(row.get("title") or row.get("summaryMsg") or ""),
-            "date_str": row.get("time") or row.get("publishTime") or "",
-            "content": BeautifulSoup(html, "html.parser").get_text("\n", strip=True),
+            "date_str": row.get("publishTime") or row.get("time") or "",
             "noise_info": {"removed_selectors": [], "markers_used": {}},
         }
-    except (requests.RequestException, ValueError, TypeError):
-        return None
+    except (requests.RequestException, ValueError, TypeError) as exc:
+        return {'title': '', 'date_str': '', 'content': '',
+                'extraction_status': 'NEEDS_REVIEW', 'review_reasons': [f'notice_api_failed: {exc}']}
 
 
-def fetch_detail_page(url: str, bank: BankConfig) -> Optional[dict]:
+def _select_detail_node(root, selectors):
+    """CSS comma lists use DOM order; configuration lists use fallback order."""
+    for selector in (selectors or '').split(','):
+        if selector.strip():
+            node = root.select_one(selector.strip())
+            if node is not None:
+                return node
+    return None
+
+
+def fetch_detail_page(url: str, bank: BankConfig, session: Optional[requests.Session] = None) -> Optional[dict]:
     """抓取公告详情页，返回 {title, date_str, content}。"""
+    if bank.name == "广发银行":
+        try:
+            return _fetch_cgb_detail(session if session is not None else create_session(bank), url)
+        except (requests.RequestException, ValueError, KeyError) as exc:
+            print(f"广发公告详情接口失败: {exc}", file=sys.stderr)
+            return None
     if bank.name == "交通银行":
-        api_detail = _fetch_bankcomm_detail_api(url, bank)
+        api_detail = _fetch_bankcomm_detail_api(url, bank, session)
         if api_detail:
             return api_detail
-    session = create_session(bank)
+    session = session if session is not None else create_session(bank)
     try:
         resp = session.get(url, timeout=30)
+        if callable(getattr(resp, 'raise_for_status', None)):
+            resp.raise_for_status()
+        data = getattr(resp, 'content', b'')
+        if data.startswith(b'%PDF-'):
+            result = extract_pdf(data, url)
+            return {**result, 'date_str': '', 'noise_info': {}}
         _set_best_encoding(resp, bank.encoding)
-        soup = BeautifulSoup(resp.text, "html.parser")
+        if blocked_html(resp.text) or urlparse(url).path.lower().endswith('.pdf'):
+            data, _ = browser_document(url)
+            if data.startswith(b'%PDF-'):
+                result = extract_pdf(data, url)
+                return {**result, 'date_str': '', 'noise_info': {}}
+            html = data.decode('utf-8', errors='replace')
+            if blocked_html(html) or urlparse(url).path.lower().endswith('.pdf'):
+                raise ValueError('未取得公告正文或真实 PDF 文件')
+            soup = BeautifulSoup(html, 'html.parser')
+        else:
+            soup = BeautifulSoup(resp.text, "html.parser")
+    except (ValueError, ImportError) as exc:
+        return {'title': '', 'date_str': '', 'content': '',
+                'extraction_status': 'NEEDS_REVIEW', 'review_reasons': [str(exc)]}
     except requests.RequestException:
         # 浦发等站点的详情页可能拒绝 Python TLS 握手；不要在这里直接丢弃。
         soup = _fetch_detail_with_selenium(url)
         if soup is None:
             return None
+    except Exception as exc:
+        return {'title': '', 'date_str': '', 'content': '',
+                'extraction_status': 'NEEDS_REVIEW', 'review_reasons': [f'document_fetch_failed: {type(exc).__name__}']}
 
     # 汇丰列表项使用页面内锚点；HTTP 请求不会携带 fragment，必须在本地裁剪对应 expander。
     fragment = url.split("#", 1)[1] if "#" in url else ""
@@ -1623,7 +1979,7 @@ def fetch_detail_page(url: str, bank: BankConfig) -> Optional[dict]:
             scoped_root = anchor.find_parent("div", class_=lambda value: value and "expander" in value) or anchor.parent
 
     # 标题（优先详情页）
-    title_el = scoped_root.select_one(bank.detail_title_selector)
+    title_el = _select_detail_node(scoped_root, bank.detail_title_selector)
     title = title_el.get_text(strip=True) if title_el else ""
     if not title or len(title) < 6:
         if soup.title and soup.title.get_text(strip=True):
@@ -1639,14 +1995,17 @@ def fetch_detail_page(url: str, bank: BankConfig) -> Optional[dict]:
                     break
 
     # 日期
-    date_el = scoped_root.select_one(bank.detail_date_selector)
+    date_el = _select_detail_node(scoped_root, bank.detail_date_selector)
     date_str = date_el.get_text(strip=True) if date_el else ""
 
     # 正文
     body = soup.find("body") or soup
-    content_el = scoped_root.select_one(bank.detail_content_selector)
+    content_el = _select_detail_node(scoped_root, bank.detail_content_selector)
+    if bank.name == "民生银行" and not scoped_root.select_one('.accordion-detail-box'):
+        content_el = scoped_root.select_one(".dialog, .popupRule") or content_el
     if not content_el and fragment and scoped_root is not soup:
         content_el = scoped_root
+    document = {}
     if content_el:
         # DOM 层过滤：按配置删除噪音节点
         if bank.detail_remove_selectors:
@@ -1656,7 +2015,8 @@ def fetch_detail_page(url: str, bank: BankConfig) -> Optional[dict]:
         # 清理
         for tag in content_el(["script", "style", "nav", "footer", "noscript"]):
             tag.decompose()
-        content = content_el.get_text(separator="\n", strip=True)
+        document = _extract_detail_document(str(content_el), url, bank, session)
+        content = document['content']
     else:
         # 回退：取 body 文本
         content = body.get_text(separator="\n", strip=True)
@@ -1672,7 +2032,7 @@ def fetch_detail_page(url: str, bank: BankConfig) -> Optional[dict]:
                 soup2 = _fetch_detail_with_selenium(url)
                 if soup2 is None:
                     raise RuntimeError("rendered page unavailable")
-                content_el2 = soup2.select_one(bank.detail_content_selector)
+                content_el2 = _select_detail_node(soup2, bank.detail_content_selector)
                 if content_el2:
                     for tag in content_el2(["script", "style", "nav", "footer", "noscript"]):
                         tag.decompose()
@@ -1709,6 +2069,7 @@ def fetch_detail_page(url: str, bank: BankConfig) -> Optional[dict]:
         noise_info["markers_used"]["end"] = bank.detail_end_markers
 
     return {
+        **document,
         "title": title,
         "date_str": date_str,
         "content": content,
@@ -1733,7 +2094,13 @@ def scrape_bank(
     print(f"{'─' * 50}")
 
     # 1. 抓取列表页
-    entries = fetch_list_page(bank)
+    cmbc_session = create_session(bank) if bank.name == "民生银行" else None
+    if cmbc_session is not None:
+        cmbc_session.headers.update({
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "zh-CN,zh;q=0.9",
+        })
+    entries = fetch_list_page(bank, cmbc_session) if cmbc_session else fetch_list_page(bank)
     print(f"   列表项: {len(entries)} 条（已过滤低价值公告）")
 
     if not entries:
@@ -1742,6 +2109,10 @@ def scrape_bank(
     # 2. 按时间筛选
     filtered = []
     for e in entries:
+        # Embedded fee schedules are versioned reference material. A date in
+        # their file path is not an announcement publication date.
+        if e.get('reference_document'):
+            continue
         dt = _parse_date(e["date_str"], bank.date_format) if e["date_str"] else None
         e["_parsed_date"] = dt
         # 列表页日期可能缺失（华夏改版页面常见），保留候选并在详情页二次识别。
@@ -1761,7 +2132,8 @@ def scrape_bank(
     items = []
     for i, entry in enumerate(filtered):
         print(f"   [{i + 1}/{len(filtered)}] {entry['title'][:40]}...", end=" ", flush=True)
-        detail = fetch_detail_page(entry["url"], bank)
+        detail = (fetch_detail_page(entry["url"], bank, cmbc_session) if cmbc_session
+                  else fetch_detail_page(entry["url"], bank))
         if not detail:
             print("❌ 详情抓取失败")
             continue
@@ -1772,8 +2144,10 @@ def scrape_bank(
                 bank="农业银行" if bank.name == "农业银行活动" else bank.name,
                 title=entry.get("title") or detail.get("title") or "待复核网页",
                 url=entry["url"], raw_text=detail.get("content", ""),
+                publish_time=(entry["_parsed_date"].strftime("%Y.%m.%d")
+                              if entry.get("_parsed_date") else ""),
                 structured={}, extraction_status="NEEDS_REVIEW",
-                review_reasons=["detail_content_quality"],
+                review_reasons=list(dict.fromkeys(detail.get('review_reasons', []) + ["detail_content_quality"])),
             ))
             continue
 
@@ -1784,6 +2158,7 @@ def scrape_bank(
         _title_is_bad = (
             not detail["title"]
             or len(detail["title"]) < 8
+            or (bank.name == "工商银行" and "中国工商银行中国网站" in detail["title"])
             or any(kw in detail["title"] for kw in _bad_title_kw)
             or _re.match(r"^[一二三四五六七八九十\d]+[、.．]?\s*$", detail["title"])
         )
@@ -1804,7 +2179,7 @@ def scrape_bank(
         # 发布日期
         pub_date = ""
         if detail["date_str"]:
-            dt = _parse_date(detail["date_str"], bank.date_format)
+            dt = _parse_date(_extract_date(detail["date_str"], last=True) or detail["date_str"], bank.date_format)
             if dt:
                 pub_date = dt.strftime("%Y.%m.%d")
         elif entry["_parsed_date"]:
@@ -1830,26 +2205,34 @@ def scrape_bank(
                 "卡亮点": "",
                 "适用人群": "",
                 "来源": bank.name,
-                "详情": detail["content"][:300],
+                "详情": detail["content"],
             }
         elif category == "权益变更":
             structured = {
                 "消息时间": pub_date,
                 "影响范围": "",
-                "变更内容": detail["content"][:500],
+                "变更内容": detail["content"],
                 "变更分析": "",
             }
         elif category == "活动":
             structured = {
-                "活动内容": detail["content"][:600] if len(detail["content"]) > len(detail["title"]) else detail["title"],
+                "活动内容": detail["content"] if len(detail["content"]) > len(detail["title"]) else detail["title"],
                 "活动时间": _extract_activity_period(detail["content"]),
                 "适用人群": "",
             }
         else:
             structured = {
-                "消息内容": detail["content"][:300],
+                "消息内容": detail["content"],
                 "点评": "",
             }
+
+        # Large contact-number tables remain complete in raw_text/evidence;
+        # the report uses the actual surrounding notice paragraphs.
+        if category == '公告' and re.search(r'(?:外呼|外显).*?(?:电话|号码)', detail['title']):
+            narrative = '\n'.join(block['text'] for block in detail.get('content_blocks', [])
+                                  if block.get('format') != 'table')
+            if narrative.strip() and len(narrative) < len(detail['content']):
+                structured['消息内容'] = narrative + '\n完整号码明细见原文。'
 
         item = CreditCardItem(
             source="website",
@@ -1862,6 +2245,14 @@ def scrape_bank(
             structured=structured,
             author=bank.name,
             publish_time=pub_date,
+            content_blocks=detail.get('content_blocks', []),
+            extraction_status=detail.get('extraction_status', ''),
+            review_reasons=detail.get('review_reasons', []),
+            field_evidence=detail.get('field_evidence', []),
+            evidence_coverage=detail.get('evidence_coverage', 0),
+            fetch_status=detail.get('fetch_status', ''),
+            ocr_status=detail.get('ocr_status', ''),
+            source_url=detail.get('source_url', entry['url']),
         )
         items.append(item)
 

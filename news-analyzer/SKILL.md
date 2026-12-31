@@ -26,6 +26,17 @@ dependency:
   ```
 
 ## 操作步骤
+
+### Mode C 银行公告自动采集
+
+银行公告生产入口为 `src/agent.py:step2_fetch_bank_news`，调用本目录 `scripts/website_scraper.py` 的 `fetch_list_page → scrape_bank → fetch_detail_page`；采集结果再经 `step3_merge` 和报告门禁。该入口与下方“提供 URL 后解析”的 `extract_content.py` 相互独立。核验银行采集覆盖必须从配置列表发现公告。
+
+来源配置使用 `BANK_CONFIGS`：额外栏目用 `notice_list_urls`，公告链接限制用 `detail_url_pattern`；标题子节点和正文选择器按实际 DOM 配置。接口记录编号与业务公告编号不可混用。图文、表格、PDF 与附件提取复用 `common/web_documents.py`，保留原文证据；未核实内容标记复核并由报告门禁拦截。收费参考文件的上传路径日期不能充当公告发布日期。
+
+依赖见根目录 `requirements.txt`：PDF 使用 PyMuPDF，正文图片使用 RapidOCR，浏览器回退使用 Playwright 与本机 Chrome。详细验证见根目录 `Readme.md` 的 Mode C 章节，以及 `data/regression/mode_c_bank_documents/analysis.md`、`data/regression/mode_c_bank_followup/analysis.md`。
+
+### 提供 URL 后解析
+
 - 标准流程：
   1. **提取网页内容**
      - 调用 `scripts/extract_content.py` 处理用户提供的多个链接

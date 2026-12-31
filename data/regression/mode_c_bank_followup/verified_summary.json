@@ -1,0 +1,26 @@
+[
+  {
+    "bank": "交通银行",
+    "title": "关于交通银行信用卡中心新增和取消外呼电话号码公示",
+    "category": "公告",
+    "publish_time": "2026.12.29",
+    "extraction_status": "SUCCESS",
+    "url": "https://creditcard.bankcomm.com/content/api/noticeDetail?noticeId=1255"
+  },
+  {
+    "bank": "顺德农商银行",
+    "title": "关于调整信用卡动账短信通知服务规则的公告",
+    "category": "权益变更",
+    "publish_time": "2026.12.29",
+    "extraction_status": "SUCCESS",
+    "url": "https://www.sdebank.com/mainsite/index/ggyw/2026122917341196526/index.html"
+  },
+  {
+    "bank": "浦发银行",
+    "title": "关于执行部分服务收费项目优惠措施的公示",
+    "category": "权益变更",
+    "publish_time": "2026.12.30",
+    "extraction_status": "SUCCESS",
+    "url": "https://www.spdbccc.com.cn/news/zxgg/202612/t20261230_18944082.shtml"
+  }
+]

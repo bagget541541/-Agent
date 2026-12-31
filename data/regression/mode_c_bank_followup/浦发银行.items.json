@@ -1,0 +1,187 @@
+[
+  {
+    "item_id": "3e39c7740dc1",
+    "source": "website",
+    "source_type": "官网公告",
+    "category": "权益变更",
+    "bank": "浦发银行",
+    "issuer_bank": "浦发银行",
+    "publisher_name": "",
+    "source_name": "",
+    "title": "关于执行部分服务收费项目优惠措施的公示",
+    "raw_title": "关于执行部分服务收费项目优惠措施的公示",
+    "normalized_title": "关于执行部分服务收费项目优惠措施的公示",
+    "display_title": "关于执行部分服务收费项目优惠措施的公示",
+    "highlight_summary": "",
+    "title_source": "",
+    "url": "https://www.spdbccc.com.cn/news/zxgg/202612/t20261230_18944082.shtml",
+    "raw_text": "尊敬的客户：\n根据《商业银行服务价格管理办法》（中国银监会、国家发展改革委2014年第１号）的规定，我行拟对部分个人服务收费项目实行优惠，现予以公示：\n服务项目 | 优惠措施 | 生效日期 | 终止日期 | 备注\n外汇兑换手续费 | 信用卡免收费 | 2027年1月1日 | 2027年3月31日 | 具体详见本行信用卡网站\n上海浦东发展银行\n二〇二六年十二月三十日",
+    "content_blocks": [
+      {
+        "type": "article_text",
+        "text": "尊敬的客户：",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "根据《商业银行服务价格管理办法》（中国银监会、国家发展改革委2014年第１号）的规定，我行拟对部分个人服务收费项目实行优惠，现予以公示：",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "服务项目 | 优惠措施 | 生效日期 | 终止日期 | 备注\n外汇兑换手续费 | 信用卡免收费 | 2027年1月1日 | 2027年3月31日 | 具体详见本行信用卡网站",
+        "format": "table",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "上海浦东发展银行",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "二〇二六年十二月三十日",
+        "confidence": 0.95
+      }
+    ],
+    "images": [],
+    "structured": {
+      "消息时间": "2026.12.30",
+      "影响范围": "",
+      "变更内容": "尊敬的客户：\n根据《商业银行服务价格管理办法》（中国银监会、国家发展改革委2014年第１号）的规定，我行拟对部分个人服务收费项目实行优惠，现予以公示：\n服务项目 | 优惠措施 | 生效日期 | 终止日期 | 备注\n外汇兑换手续费 | 信用卡免收费 | 2027年1月1日 | 2027年3月31日 | 具体详见本行信用卡网站\n上海浦东发展银行\n二〇二六年十二月三十日",
+      "变更分析": ""
+    },
+    "structured_clean": {},
+    "author": "浦发银行",
+    "publish_time": "2026.12.30",
+    "extracted_at": "2026-12-31T15:12:52",
+    "confidence": {},
+    "evidence": {},
+    "noise_flags": [],
+    "review_flags": [],
+    "category_candidates": [],
+    "article_id": "",
+    "topic_id": "",
+    "source_article_title": "",
+    "is_multi_topic_split": false,
+    "topic_split_confidence": 0.0,
+    "topic_split_signals": [],
+    "target_audience": "",
+    "key_benefits": [],
+    "fee_assessment": "",
+    "worth_applying": [],
+    "priority_emoji": "",
+    "source_url": "https://www.spdbccc.com.cn/news/zxgg/202612/t20261230_18944082.shtml",
+    "canonical_url": "",
+    "url_hash": "",
+    "fetch_status": "ok",
+    "ocr_status": "skipped",
+    "extraction_status": "SUCCESS",
+    "content_text_ratio": 0.0,
+    "image_count": 0,
+    "evidence_coverage": 1.0,
+    "review_reasons": [],
+    "field_evidence": []
+  },
+  {
+    "item_id": "be88ae111c94",
+    "source": "website",
+    "source_type": "官网公告",
+    "category": "其他",
+    "bank": "浦发银行",
+    "issuer_bank": "浦发银行",
+    "publisher_name": "",
+    "source_name": "",
+    "title": "关于信用卡中心相关系统停机维护的通知",
+    "raw_title": "关于信用卡中心相关系统停机维护的通知",
+    "normalized_title": "关于信用卡中心相关系统停机维护的通知",
+    "display_title": "关于信用卡中心相关系统停机维护的通知",
+    "highlight_summary": "",
+    "title_source": "",
+    "url": "https://www.spdbccc.com.cn/news/zxgg/202612/t20261229_18939484.shtml",
+    "raw_text": "尊敬的客户：\n为提供更优质、高效、便捷的信用卡金融服务，我行信用卡中心将对系统进行升级，升级期间部分业务将暂停服务，具体影响如下：\n1、12月29日22:00至12月30日05:00，各自助渠道的用户登录、绑定、超6会员、订单及支付（包括多元商城、66生活、权益平台、小浦观影等平台）、积分兑换、还款、代扣等服务将出现中断，同时影响参与信用卡活动及领取奖励，相关活动请提前参与并领取奖励；\n2、12月29日22:00至12月30日05:00，浦大喜奔APP中“首页”“66生活”“信用卡”“商城”“我的”频道的搜索栏中搜索功能可能出现瞬时中断；\n3、12月29日22:00至12月30日05:00，微信小程序全部服务将中断；\n4、12月29日22:00至12月30日05:00，各渠道涉及额度查询和申请的业务将暂停对外服务。\n由此给您带来的不便，敬请谅解，我行信用卡中心将积极争取提前恢复对外服务，感谢您的理解与支持。\n浦发银行信用卡中心\n2026年12月29日",
+    "content_blocks": [
+      {
+        "type": "article_text",
+        "text": "尊敬的客户：",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "为提供更优质、高效、便捷的信用卡金融服务，我行信用卡中心将对系统进行升级，升级期间部分业务将暂停服务，具体影响如下：",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "1、12月29日22:00至12月30日05:00，各自助渠道的用户登录、绑定、超6会员、订单及支付（包括多元商城、66生活、权益平台、小浦观影等平台）、积分兑换、还款、代扣等服务将出现中断，同时影响参与信用卡活动及领取奖励，相关活动请提前参与并领取奖励；",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "2、12月29日22:00至12月30日05:00，浦大喜奔APP中“首页”“66生活”“信用卡”“商城”“我的”频道的搜索栏中搜索功能可能出现瞬时中断；",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "3、12月29日22:00至12月30日05:00，微信小程序全部服务将中断；",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "4、12月29日22:00至12月30日05:00，各渠道涉及额度查询和申请的业务将暂停对外服务。",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "由此给您带来的不便，敬请谅解，我行信用卡中心将积极争取提前恢复对外服务，感谢您的理解与支持。",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "浦发银行信用卡中心",
+        "confidence": 0.95
+      },
+      {
+        "type": "article_text",
+        "text": "2026年12月29日",
+        "confidence": 0.95
+      }
+    ],
+    "images": [],
+    "structured": {
+      "消息内容": "尊敬的客户：\n为提供更优质、高效、便捷的信用卡金融服务，我行信用卡中心将对系统进行升级，升级期间部分业务将暂停服务，具体影响如下：\n1、12月29日22:00至12月30日05:00，各自助渠道的用户登录、绑定、超6会员、订单及支付（包括多元商城、66生活、权益平台、小浦观影等平台）、积分兑换、还款、代扣等服务将出现中断，同时影响参与信用卡活动及领取奖励，相关活动请提前参与并领取奖励；\n2、12月29日22:00至12月30日05:00，浦大喜奔APP中“首页”“66生活”“信用卡”“商城”“我的”频道的搜索栏中搜索功能可能出现瞬时中断；\n3、12月29日22:00至12月30日05:00，微信小程序全部服务将中断；\n4、12月29日22:00至12月30日05:00，各渠道涉及额度查询和申请的业务将暂停对外服务。\n由此给您带来的不便，敬请谅解，我行信用卡中心将积极争取提前恢复对外服务，感谢您的理解与支持。\n浦发银行信用卡中心\n2026年12月29日",
+      "点评": ""
+    },
+    "structured_clean": {},
+    "author": "浦发银行",
+    "publish_time": "2026.12.29",
+    "extracted_at": "2026-12-31T15:13:14",
+    "confidence": {},
+    "evidence": {},
+    "noise_flags": [],
+    "review_flags": [],
+    "category_candidates": [],
+    "article_id": "",
+    "topic_id": "",
+    "source_article_title": "",
+    "is_multi_topic_split": false,
+    "topic_split_confidence": 0.0,
+    "topic_split_signals": [],
+    "target_audience": "",
+    "key_benefits": [],
+    "fee_assessment": "",
+    "worth_applying": [],
+    "priority_emoji": "",
+    "source_url": "https://www.spdbccc.com.cn/news/zxgg/202612/t20261229_18939484.shtml",
+    "canonical_url": "",
+    "url_hash": "",
+    "fetch_status": "ok",
+    "ocr_status": "skipped",
+    "extraction_status": "SUCCESS",
+    "content_text_ratio": 0.0,
+    "image_count": 0,
+    "evidence_coverage": 1.0,
+    "review_reasons": [],
+    "field_evidence": []
+  }
+]
