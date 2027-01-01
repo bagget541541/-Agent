@@ -50,6 +50,9 @@ python setup.ps1
 # 双击运行交互菜单（会提示输入微信链接和通用网页链接）
 run.bat
 
+# 直接运行 Mode C，抓取最近 7 天银行公告
+run_mode_c_7days.bat
+
 # 或直接命令行
 python run_pipeline.py --mode a                          # 全流程：默认抓取模式
 python _agent.py --mode a                                # 同上
@@ -133,7 +136,8 @@ python _agent.py --archive-only
             ├── Step 1b:  抓取通用网页
             ├── Step 2:   抓取银行公告
             ├── Step 3:   分类合并（含图片自动过滤）
-            └── Step 4:   生成 Markdown 周报（跳过持卡分析+归档）
+            ├── Step 4:   生成 Markdown 周报
+            └── Step 7:   归档批次与周报
 ```
 
 ### 目录结构
@@ -269,7 +273,7 @@ LLM 整体分析生成持卡建议
   Step 4: 周报输出 ← 图片自动过滤
         │               (装饰图/纯色图/图标/分割线)
         ▼
-  输出 Markdown 周报（跳过持卡分析 + 归档）
+  输出 Markdown 周报并归档批次
 ```
 
 银行公告走 `step2_fetch_bank_news → scrape_bank → fetch_detail_page → step3_merge`；提供链接的通用网页走 `step1_fetch_webpages`，是独立入口。核验银行采集覆盖时，应从配置列表自动发现文章，不能以单独解析给定 URL 代替。
@@ -351,7 +355,8 @@ python _agent.py --mode c                                   # 仅数据处理（
 - 输入公众号文章链接（空格分隔）
 - 输入通用网页链接（空格分隔）
 - 输入银行官网抓取天数（默认7）
-- 生成 Markdown 周报，跳过持卡分析 + 归档
+- 生成 Markdown 周报并归档，跳过持卡建议与 Word 文档 QA
+- 只抓最近 7 天银行公告：双击 `run_mode_c_7days.bat`
 - 图片自动过滤：跳过装饰图/纯色图/图标/分割线
 
 **Mode E+: docx 整合点评 → 公众号 HTML**

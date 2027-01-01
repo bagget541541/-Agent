@@ -12,9 +12,64 @@ scraper = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(scraper)
 
 
-def response(payload=None, html=''):
+def response(payload=None, html='', status=200):
     return SimpleNamespace(json=lambda: payload, raise_for_status=lambda: None,
-                           text=html, content=html.encode(), encoding='utf-8', apparent_encoding='utf-8')
+                           text=html, content=html.encode(), encoding='utf-8', apparent_encoding='utf-8',
+                           status_code=status)
+
+
+def test_pingan_notice_uses_current_domain_and_repairs_missing_l_in_shtml():
+    bank = scraper.BANK_CONFIGS['平安银行']
+    assert bank.list_url.startswith('https://xyk.pingan.com/')
+    listing = '''<ul><li><a href="/gonggao/1798436686958.shtml">关于信用卡消费提醒短信调整的公告</a>
+    <span>2026-12-28</span></li></ul>'''
+    detail_html = '''<div class="main_detail"><div class="detail_box"><h2>关于信用卡消费提醒短信调整的公告</h2>
+    <p>尊敬的平安银行信用卡持卡人：自2027年1月22日起调整消费提醒短信服务。具体规则如下。</p>
+    </div></div>'''
+
+    class Session:
+        def __init__(self):
+            self.calls = []
+        def get(self, url, **kwargs):
+            self.calls.append(url)
+            if url.endswith('index.shtml'):
+                return response(html='<iframe src="/gonggao/zuixingonggaoIndex.shtml"></iframe>')
+            if url.endswith('zuixingonggaoIndex.shtml'):
+                return response(html=listing)
+            if url.endswith('.shtm'):
+                return response(html='404', status=404)
+            return response(html=detail_html)
+
+    session = Session()
+    entries = scraper.fetch_list_page(bank, session)
+    entry = next(e for e in entries if '1798436686958' in e['url'])
+    assert entry['url'] == 'https://xyk.pingan.com/gonggao/1798436686958.shtml'
+    assert entry['date_str'] == '2026-12-28'
+    detail = scraper.fetch_detail_page('https://xyk.pingan.com/gonggao/1798436686958.shtm', bank, session)
+    assert detail['title'] == '关于信用卡消费提醒短信调整的公告'
+    assert '2027年1月22日起' in detail['content']
+    assert session.calls[-2:] == [
+        'https://xyk.pingan.com/gonggao/1798436686958.shtm',
+        'https://xyk.pingan.com/gonggao/1798436686958.shtml',
+    ]
+
+
+def test_psbc_current_notice_column_and_detail_selectors():
+    bank = scraper.BANK_CONFIGS['邮政储蓄银行']
+    assert bank.list_url.endswith('/xxplzq/xxplzqywgg/')
+    html = '''<ul><li class="clearfix"><a href="./202612/t20261228_499147.html">
+    关于调整中国邮政储蓄银行股份有限公司抖音支付信用卡快捷支付交易限额的通知</a>
+    <span>2026-12-28</span></li></ul>'''
+    entries = scraper.fetch_list_page(bank, SimpleNamespace(get=lambda *a, **k: response(html=html)))
+    assert len(entries) == 1
+    assert entries[0]['url'].endswith('/202612/t20261228_499147.html')
+    detail_html = '''<div class="psbc_main_right"><div class="psbc_title"><h2>
+    关于调整中国邮政储蓄银行股份有限公司抖音支付信用卡快捷支付交易限额的通知</h2>
+    <p class="time">2026-12-28</p></div><div class="psbc_contentbox"><p>自2026年12月29日0时起，抖音支付信用卡快捷支付限额调整为单笔10万元、单日10万元、单月50万元。</p></div></div>'''
+    detail = scraper.fetch_detail_page(entries[0]['url'], bank,
+                                       SimpleNamespace(get=lambda *a, **k: response(html=detail_html)))
+    assert detail['date_str'] == '2026-12-28'
+    assert '单月50万元' in detail['content']
 
 
 def test_api_list_uses_notice_identity_and_paginates_past_pinned_entry():

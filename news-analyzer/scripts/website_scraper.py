@@ -191,6 +191,7 @@ BANK_CONFIGS["民生银行"] = BankConfig(
 )
 
 _ICBC_CREDITCARD_ACTIVITY_URL = "https://www.icbc.com.cn/column/1438058326469787985.html"
+_ICBC_CREDITCARD_DISCLOSURE_URL = "https://www.icbc.com.cn/column/1438058326864052335.html"
 BANK_CONFIGS["工商银行"] = BankConfig(
     name="工商银行",
     short_name="工行",
@@ -205,22 +206,23 @@ BANK_CONFIGS["工商银行"] = BankConfig(
     detail_end_markers=["客户服务热线", "网站地图", "Copyright"],
     url_prefix_required="https://www.icbc.com.cn/page/",
     detail_url_pattern=r"/page/\d+\.html$",
+    notice_list_urls=[_ICBC_CREDITCARD_DISCLOSURE_URL],
 )
 
 # 邮政储蓄银行（已验证可用）
 BANK_CONFIGS["邮政储蓄银行"] = BankConfig(
     name="邮政储蓄银行",
-    list_url="https://www.psbc.com/cn/grfw/xyk/ywgg_258/",
+    list_url="https://www.psbc.com/cn/grfw/xyk/xxplzq/xxplzqywgg/",
     encoding="utf-8",
     list_item_selector="li.clearfix",
     link_selector=("a", "href"),
     title_selector=("a", "text"),
     date_selector=("span.date", "text"),
     date_format="%Y-%m-%d",
-    detail_title_selector="h1, .article-title",
-    detail_date_selector=".article-date, .date",
-    detail_content_selector=".article-content, .content, .maintext",
-    url_prefix_required="https://www.psbc.com/cn/grfw/xyk/ywgg_258",
+    detail_title_selector="h1, h2, .psbc_title, .article-title",
+    detail_date_selector=".psbc_title .time, p.time, .article-date, .date",
+    detail_content_selector=".psbc_contentbox, .article-content, .content, .maintext",
+    url_prefix_required="https://www.psbc.com/cn/grfw/xyk/xxplzq/xxplzqywgg",
     detail_url_pattern=r"/2026\d{2}/t\d{8}_\d+\.html$",
 )
 
@@ -404,13 +406,17 @@ BANK_CONFIGS["东亚银行"] = BankConfig(
 BANK_CONFIGS["平安银行"] = BankConfig(
     name="平安银行",
     short_name="平安",
-    list_url="https://creditcard.pingan.com/gonggao/index.shtml",
+    list_url="https://xyk.pingan.com/gonggao/index.shtml",
     encoding="utf-8",
     list_item_selector="li, tr, article",
     link_selector=("a", "href"),
     title_selector=("a", "text"),
     date_selector=("span.date, .time, td:nth-child(2)", "text"),
     date_format="%Y-%m-%d",
+    detail_title_selector=".main_detail h2, .detail_box h2, h1, h2",
+    detail_date_selector=".main_detail .time, .detail_box .time, .main_detail .date, .detail_box .date",
+    detail_content_selector=".main_detail .detail_box, .main_detail, .detail_box",
+    detail_remove_selectors=["script", "style", "nav", "footer", ".crumbs"],
 )
 
 # 农业银行活动（banks_parser_v2 独立 URL，使用 li.cf + .details_rightD 选择器）
@@ -1299,22 +1305,31 @@ _SPECIAL_LIST_FETCHERS = {
 }
 
 
-def _parse_icbc_activities(session: requests.Session, bank: BankConfig, bank_url: str) -> list[dict]:
-    """读取工行信用卡优惠活动栏目 API 的分页数据。"""
-    page_url = session.get(bank_url, timeout=30).url
+def _parse_icbc_column(session: requests.Session, bank: BankConfig, bank_url: str) -> list[dict]:
+    """读取工行信用卡栏目 API 的分页数据。"""
+    page = session.get(bank_url, timeout=30)
+    page.raise_for_status()
+    _set_best_encoding(page, bank.encoding)
+    page_url = page.url
+    current_match = re.search(r"var\s+currentColumnId\s*=\s*['\"](\d+)['\"]", page.text)
+    summary_match = re.search(r"var\s+summaryColumnId\s*=\s*['\"](\d+)['\"]", page.text)
+    author_match = re.search(r"var\s+author\s*=\s*['\"]([^'\"]*)['\"]", page.text)
+    size_match = re.search(r"var\s+size\s*=\s*(\d+)", page.text)
+    if not current_match or not summary_match:
+        raise ValueError(f"工行栏目页未找到 API 参数: {bank_url}")
     api_url = "https://papi.icbc.com.cn/cmspage/columns/webpart/webservice/channelSummaryList"
     params = {
         "cisCode": "",
         "customerGroupNoList": "",
         "isBindGroup": "true",
-        "currentColumnId": "1438058326469787985",
-        "summaryColumnId": "1438058319784067091",
+        "currentColumnId": current_match.group(1),
+        "summaryColumnId": summary_match.group(1),
         "displayTopPostings": "0",
         "needDisplayChildrenPostings": "true",
-        "author": "牡丹卡",
+        "author": author_match.group(1) if author_match else "",
         "enablePager": "true",
         "page": 1,
-        "size": 15,
+        "size": int(size_match.group(1)) if size_match else 20,
         "isUseDomain": "false",
         "domainName": "",
     }
@@ -1342,6 +1357,11 @@ def _parse_icbc_activities(session: requests.Session, bank: BankConfig, bank_url
             break
         params["page"] += 1
     return entries
+
+
+def _parse_icbc_activities(session: requests.Session, bank: BankConfig, bank_url: str) -> list[dict]:
+    """兼容旧入口：读取工行信用卡优惠活动栏目。"""
+    return _parse_icbc_column(session, bank, bank_url)
 
 
 _SPECIAL_LIST_FETCHERS["工商银行"] = _parse_icbc_activities
@@ -1677,6 +1697,9 @@ def _fetch_notice_lists(bank: BankConfig, session) -> list[dict]:
     results = []
     for list_url in bank.notice_list_urls:
         try:
+            if bank.name == "工商银行" and "/column/" in list_url:
+                results.extend(_parse_icbc_column(session, bank, list_url))
+                continue
             response = session.get(list_url, timeout=30)
             response.raise_for_status()
             _set_best_encoding(response, bank.encoding)
@@ -1940,6 +1963,13 @@ def fetch_detail_page(url: str, bank: BankConfig, session: Optional[requests.Ses
     session = session if session is not None else create_session(bank)
     try:
         resp = session.get(url, timeout=30)
+        if (bank.name == "平安银行"
+                and getattr(resp, "status_code", 200) == 404
+                and urlparse(url).path.lower().endswith(".shtm")
+                and not urlparse(url).path.lower().endswith(".shtml")):
+            # 平安公告链接统一使用 .shtml；有些转发文本会漏掉末尾的 l。
+            url = url[:-5] + ".shtml"
+            resp = session.get(url, timeout=30)
         if callable(getattr(resp, 'raise_for_status', None)):
             resp.raise_for_status()
         data = getattr(resp, 'content', b'')
@@ -1981,6 +2011,10 @@ def fetch_detail_page(url: str, bank: BankConfig, session: Optional[requests.Ses
     # 标题（优先详情页）
     title_el = _select_detail_node(scoped_root, bank.detail_title_selector)
     title = title_el.get_text(strip=True) if title_el else ""
+    if bank.name == "工商银行":
+        meta_title = soup.find("meta", attrs={"name": "ICBCPostingTitle"})
+        if meta_title and meta_title.get("content"):
+            title = _clean_title(meta_title["content"].split("-")[-1])
     if not title or len(title) < 6:
         if soup.title and soup.title.get_text(strip=True):
             title = _clean_title(soup.title.get_text(strip=True))
@@ -1997,6 +2031,10 @@ def fetch_detail_page(url: str, bank: BankConfig, session: Optional[requests.Ses
     # 日期
     date_el = _select_detail_node(scoped_root, bank.detail_date_selector)
     date_str = date_el.get_text(strip=True) if date_el else ""
+    if bank.name == "工商银行" and not date_str:
+        meta_date = soup.find("meta", attrs={"name": "ICBCPostingDate"})
+        if meta_date and meta_date.get("content"):
+            date_str = meta_date["content"].strip()
 
     # 正文
     body = soup.find("body") or soup
